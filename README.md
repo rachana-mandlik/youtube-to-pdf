@@ -1,6 +1,6 @@
 # YouTube to PDF
 
-Paste a public YouTube URL to download a timestamped PDF named after the video. Requires available captions. YouTube may block requests from some networks.
+Paste a public YouTube URL to download a timestamped PDF named after the video. Prefers human-written English captions, then automatic English captions, then YouTube translation into English. If none are available, no PDF is generated. YouTube may block requests from some networks.
 
 ## Mac setup
 

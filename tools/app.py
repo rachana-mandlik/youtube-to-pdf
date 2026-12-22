@@ -41,14 +41,31 @@ class Session(requests.Session):
         return super().request(*args, **kwargs)
 
 
+class EnglishUnavailable(Exception):
+    pass
+
+
+def english_captions(tracks):
+    ordered = sorted(tracks, key=lambda t: t.is_generated)
+    for track in ordered:
+        if track.language_code.lower().split("-")[0] == "en":
+            captions = track.fetch()
+            if any(line.text.strip() for line in captions):
+                return captions
+    for track in ordered:
+        if any(lang.language_code == "en" for lang in track.translation_languages):
+            captions = track.translate("en").fetch()
+            if any(line.text.strip() for line in captions):
+                return captions
+    raise EnglishUnavailable
+
+
 def fetch(key):
     with Session() as session:
         tracks = list(YouTubeTranscriptApi(http_client=session).list(key))
         if not tracks:
             raise TranscriptsDisabled(key)
-        track = next((t for t in tracks if t.is_generated), tracks[0])
-        track = next((t for t in tracks if t.language_code == track.language_code), track)
-        captions = track.fetch()
+        captions = english_captions(tracks)
         info = session.get("https://www.youtube.com/oembed", params={
             "url": "https://www.youtube.com/watch?v=" + key, "format": "json"})
         info.raise_for_status()
@@ -71,7 +88,7 @@ def render(title, key, captions):
     a,b{{color:#5145bc;font:bold 10pt Arial}}
     section{{display:flex;gap:22px;margin-top:22px;break-inside:avoid}}
     b{{padding-top:5px;min-width:50px}}</style>
-    <b>VIDEO TRANSCRIPT</b><h1 dir=auto>{escape(title)}</h1>
+    <b>ENGLISH TRANSCRIPT</b><h1 dir=auto>{escape(title)}</h1>
     <a href="https://youtu.be/{key}">youtu.be/{key}</a>"""
     for start, lines in blocks:
         html += f'<section><b>{start//60:02}:{start%60:02}</b><div dir="auto">{escape(" ".join(lines))}</div></section>'
@@ -104,6 +121,8 @@ def pdf():
     try:
         title, captions = fetch(key)
         data = render(title, key, captions)
+    except EnglishUnavailable:
+        return "YouTube has no English captions or English translation for this video.", 422
     except TranscriptsDisabled:
         return "This video has no accessible captions. Try another video.", 422
     except RequestBlocked:
