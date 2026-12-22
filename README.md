@@ -1,58 +1,73 @@
 # Study Notes
 
-Paste a public YouTube URL to download a timestamped PDF named after the video. Prefers human-written English captions, then automatic English captions, then YouTube translation into English. If none are available, no PDF is generated. YouTube may block requests from some networks.
+Turn a YouTube video, a PDF or a recording into English study notes. Download a transcript, a formatted study PDF or editable Markdown. The app runs on a Mac and can serve an iPhone on the same trusted Wi-Fi network.
 
-## Input and output
+**Already set up?** Open the [Mac app](http://127.0.0.1:5055/) while the local server is running. On iPhone, use the address printed by the [Wi-Fi server](#use-an-iphone) or open the [GitHub Pages launcher](https://rachana-mandlik.github.io/youtube-to-pdf/). The Mac must stay awake during processing.
 
-- YouTube produces an English transcript and timestamped notes.
-- Import PDF accepts documents with selectable text. Transcript PDF saves the original locally. Summary PDF and Markdown use extracted text and page numbers. Images and scanned pages require separate OCR.
-- Record Audio records a microphone or accepts an audio file. Transcript PDF exports the English transcript. Summary PDF and Markdown use the transcription. The multilingual Whisper Base model runs on the Mac. Recognition and translation can be inaccurate.
+## Choose an input and output
 
-Use files under 100 MB. PDF.js reads PDFs in your browser. The browser sends the filename and text by page to the Mac for notes, with a 32 MB text request limit. Audio files are sent to the Mac for transcription. Temporary input handles expire after an hour or earlier under load. Use trusted Wi-Fi only. The local network connection uses plain HTTP.
+| Input | Transcript PDF | Summary PDF and Markdown |
+| --- | --- | --- |
+| YouTube | English transcript named after the video | Study notes with links to approximate timestamps |
+| Import PDF | Saves the original PDF unchanged on your device | Notes from selectable text with page references |
+| Record Audio | English transcript of recorded or imported speech | Notes with approximate recording timestamps |
 
-Microphone access requires a secure context. On the Mac use localhost. On iPhone, use the HTTPS recorder linked under Record Audio, save the file, then choose it in the local app. You can also save a Voice Memo to Files and select it. The standalone recorder does not upload audio.
+1. Select an option under **Input**. Paste a public video link, choose a PDF, or record or select audio.
+2. Select **Transcript PDF**, **Summary PDF** or **Download Markdown source** under **Output**.
+3. Keep the page open while the app processes the source. Long recordings and lectures can take several minutes.
 
-## Mac setup
+Summary PDFs have **3–200 pages**. Very large PDFs may have condensed explanations. Download Markdown to keep the full generated notes. The page range applies only to Summary PDF.
 
-Run from the project directory with Python 3.10 or later.
+## Set up the Mac
+
+For the full experience use an Apple Intelligence-compatible Mac with macOS 26 or newer, Apple Intelligence enabled, Swift command line tools, Python 3.10+ and Node.js 22.13+ with npm. Internet access is needed for setup and YouTube. No paid API key is required.
+
+From the repository root, install the Python packages, browser assets and local models before starting the server.
 
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python tools/setup_audio.py
+.venv/bin/python -m pip install -r requirements.txt
+npm ci --ignore-scripts
 PLAYWRIGHT_BROWSERS_PATH=.venv/browsers .venv/bin/playwright install chromium --only-shell
+mkdir -p .tmp
+swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v3
+.venv/bin/python tools/setup_audio.py
+```
+
+The last command downloads the multilingual Whisper Base model for audio. Skip it if you only use PDFs and YouTube. Rebuild the Swift helper after editing [Notes.swift](tools/Notes.swift) or clearing `.tmp/`. If the helper is unavailable, the app uses labelled excerpts for affected sections.
+
+For Mac-only access, run the following command and open [Study Notes](http://127.0.0.1:5055/).
+
+```sh
 .venv/bin/python tools/app.py
 ```
 
-Open http://127.0.0.1:5055/ on the Mac. Run `.venv/bin/python tools/check.py` in another terminal for a live test.
+## Use an iPhone
 
-## iPhone on trusted Wi-Fi
-
-Run this instead of the Mac-only server, replacing en0 if needed.
+Start the Wi-Fi server on your Mac. Replace `en0` if Wi-Fi uses another interface.
 
 ```sh
 .venv/bin/python tools/lan.py "$(ipconfig getifaddr en0)/$(ipconfig getoption en0 subnet_mask)"
 ```
 
-Open the printed URL in Safari. Keep the Mac awake. Anyone on the same subnet can use this HTTP service until you stop it with Control-C. Use only on trusted networks.
+Open the printed URL in Safari. The [launcher](https://rachana-mandlik.github.io/youtube-to-pdf/) can remember the Mac's private IPv4 address. Recheck that address after changing networks. Stop the server with Control-C.
 
-GitHub Pages can publish the /docs directory on main. The Pages site remembers the Mac address in browser storage and opens the local app. Python and Chromium run on the Mac. The address can change when Wi-Fi reconnects.
+For microphone access on iPhone, open the [HTTPS recorder](https://rachana-mandlik.github.io/youtube-to-pdf/#record), record, stop and save to Files. Return to the Wi-Fi app and select **Record Audio → Choose an audio file**. A saved Voice Memo also works. The standalone recorder saves audio on the device until you choose to import it.
 
-## Study notes and Markdown
+## Privacy and troubleshooting
 
-Use Node.js 22.13+ and run `npm ci --ignore-scripts` in the project root for the local Markdown and Mermaid renderers. For on-device generation enable Apple Intelligence on a compatible Mac with macOS 26+ and Swift command line tools. Run the following after setup, changes to Notes.swift or clearing .tmp.
+The Wi-Fi service uses plain HTTP and has no sign-in. Anyone on the same subnet can reach it. Use a trusted network and keep port 5055 off the public internet.
 
-```sh
-mkdir -p .tmp
-swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v3
-```
+- **PDF import** reads the file on the device and sends the filename and text by page to the Mac. Use a file under 100 MB. The extracted request has a 32 MiB limit. Unlock protected files and run OCR on image-only scans first.
+- **Audio** sends the recording to the Mac for local transcription. Use a file under 100 MB. Check names, terminology and translated speech against the original.
+- **YouTube** requires accessible English captions or a YouTube English translation. The app prefers manual English captions, then automatic English captions. It cannot verify content visible only in video frames.
+- **Stuck on sending** — reload the latest app, check the Mac's printed address and Wi-Fi, then retry. If the file itself cannot open, save it locally in Files before selecting it again. See the [mobile checklist](HANDOVER.md#iphone-checklist).
 
-Summary PDF renders the same GitHub-flavored Markdown available from Download Markdown source. The Markdown contains separate Mermaid fences. The two formats reuse generated notes within the same 15-minute cache window. YouTube notes use English captions only. The app does not inspect video frames. Generated text, diagrams and automatically detected data comparisons can contain errors. Verify them against linked timestamps.
+## Project documents
 
-The app processes all available English captions in chronological order, including the final section. The overview flowchart highlights up to 12 milestones. Every section gets a timestamped entry in the detailed notes. The page shows progress during generation. Keep the Mac awake and the browser page open. Large videos can take many minutes.
-
-Study PDFs have 3–200 pages. The overview, concept explanations and review each start on a fresh page. For large documents the renderer first tightens spacing, then progressively reduces examples, diagrams, review questions and section length while retaining every topic heading. If these measures still cannot fit the document, the app offers the complete Markdown instead of silently cutting off the end. Markdown has no page limit. Transcript PDFs are unchanged.
-
-When the model is unavailable it labels the affected sections and uses caption excerpts. The first flowchart follows timestamped topics in order. A second diagram may illustrate a multistep mechanism. Charts require explicit changes in a measured quantity with consistent units. Incidental numbers and simple ranges stay in the prose.
-
-Run `.venv/bin/python tools/check_pages.py` to check the minimum and oversized documents with synthetic data. Run `.venv/bin/python -m unittest discover -s tools` for offline tests. The live browser test uses a public video and writes temporary downloads to .tmp.
+| File | When to use it |
+| --- | --- |
+| [SUMMARY.md](SUMMARY.md) | Understand features, limits and verification status |
+| [MARKDOWN.md](MARKDOWN.md) | Edit or troubleshoot exported study notes and diagrams |
+| [HANDOVER.md](HANDOVER.md) | Operate, test and release the app |
+| [CONTEXT.md](CONTEXT.md) | Understand design decisions and continue development |
