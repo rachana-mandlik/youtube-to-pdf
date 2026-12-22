@@ -1,0 +1,21 @@
+from app import sync_playwright, video_id
+from pathlib import Path
+Path(".tmp").mkdir(exist_ok=True)
+
+assert not video_id("https://fake.youtube.com/watch?v=aircAruvnKk")
+assert video_id("youtube.com/shorts/aircAruvnKk") == "aircAruvnKk"
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    page = browser.new_page(viewport={"width":375,"height":680})
+    page.goto("http://127.0.0.1:5055/")
+    page.screenshot(path=".tmp/ui.png")
+    page.fill("input","bad")
+    page.click("button")
+    page.get_by_text("Paste a valid YouTube video link.").wait_for(timeout=4000)
+    page.fill("input","https://youtu.be/aircAruvnKk")
+    with page.expect_download(timeout=45000) as event:
+        page.click("button")
+    file = event.value
+    print(file.suggested_filename)
+    assert file.path().read_bytes().startswith(b"%PDF")
+    browser.close()

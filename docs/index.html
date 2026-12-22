@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube to PDF</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#faf9f6;color:#201f24;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{text-align:center;width:min(510px,90vw);padding:40px 0}
+h1{font-size:clamp(34px,8vw,52px);letter-spacing:-.055em;margin:19px 0 10px}
+p{margin:0;color:#66656a;line-height:1.55}
+form{margin-top:32px;position:relative}
+input,button{width:100%;height:60px;border-radius:15px;font:inherit}
+input{background:white;border:1px solid #dcdad7;padding:0 16px 0 50px;box-shadow:0 2px 5px #29221b08}
+input:focus{outline:3px solid #ffdbd6;border-color:#ef574a}
+form>svg{position:absolute;left:18px;top:19px;color:#77747a}
+button{margin-top:14px;border:0;background:#df3029;color:white;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:0 4px 9px #c3332321}
+button:hover{background:#c72721}
+button:disabled{opacity:.7;cursor:progress}
+#status{font-size:14px;margin-top:18px;min-height:44px}
+</style>
+<main>
+<svg width="230" height="122" viewBox="0 0 230 122" aria-hidden="true">
+<g transform="rotate(-10 48 65)">
+<rect x="7" y="39" width="82" height="57" rx="16" fill="#ffd7cc"/>
+<rect x="7" y="34" width="82" height="57" rx="16" fill="#f53128"/>
+<path fill="white" d="M40 49L63 62L40 76Z"/></g>
+<g fill="none" stroke="#413c39" stroke-width="2.5" stroke-linecap="round">
+<path stroke-dasharray="3 6" d="M96 62Q122 38 144 62"/><path d="M144 51L146 64L133 65"/></g>
+<g transform="rotate(9 188 63)">
+<path fill="#e7e4de" d="M156 24H198L220 46V111H156Z"/>
+<path fill="white" stroke="#353139" stroke-width="2.5" stroke-linejoin="round" d="M156 18H198L220 40V105H156Z M198 18V40H220"/>
+<path stroke="#cdcac6" stroke-width="4" d="M166 51H209M166 61H199"/>
+<rect x="147" y="70" width="54" height="26" rx="5" fill="#df3029"/>
+<text x="157" y="89" font-family="Arial" font-weight="bold" font-size="17" fill="white">PDF</text></g>
+</svg>
+<h1>YouTube to PDF</h1>
+<p>Turn a YouTube video into a downloadable transcript.</p>
+<form>
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>
+<input required type="text" inputmode="url" aria-label="YouTube video link" placeholder="Paste a YouTube link here" autocomplete="off">
+<button><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3V15M7 10L12 15L17 10M4 16V21H20V16"/></svg><span>Download PDF</span></button>
+<p id="status" role="status">Works with videos that have captions.</p>
+</form>
+</main>
+<script>
+const form=document.querySelector('form'), message=document.querySelector('#status')
+if(location.hostname.endsWith('.github.io')){
+ const input=form.querySelector('input')
+ const label=form.querySelector('span')
+ const saved=localStorage.getItem('macAddress') || ''
+ input.placeholder='Mac Wi-Fi address, e.g. 192.168.1.20'
+ input.setAttribute('aria-label','Mac Wi-Fi address')
+ input.value=saved
+ label.textContent='Open YouTube to PDF'
+ message.textContent='Connect to the same Wi-Fi and enter the address shown by the Mac app. This browser remembers it.'
+ form.onsubmit=event=>{
+  event.preventDefault()
+  const ip=input.value.trim().replace(/^http:\/\//,'').replace(/(:5055)?\/?$/,'')
+  if(!/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(ip) ||
+     ip.split('.').length!==4 || !ip.split('.').every(n=>/^(0|[1-9]\d{0,2})$/.test(n)&&Number(n)<=255)){
+    message.textContent='Enter a private IPv4 address from your Mac.'
+    return
+  }
+  localStorage.setItem('macAddress',ip)
+  location.assign('http://'+ip+':5055/')
+ }
+}else form.onsubmit=async event=>{
+ event.preventDefault()
+ const button=form.querySelector('button'), label=button.querySelector('span')
+ button.disabled=true
+ label.textContent='Creating PDF…'
+ message.textContent='Fetching captions and formatting your transcript…'
+ try{
+  const result=await fetch('/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:form.querySelector('input').value})})
+  if(!result.ok){
+   message.textContent=result.status===413?'This link is too long.':await result.text()
+   return
+  }
+  const link=document.createElement('a')
+  link.download=decodeURIComponent(result.headers.get('Content-Disposition').split("''")[1])
+  link.href=URL.createObjectURL(await result.blob())
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  message.textContent='Your PDF is ready. Check your downloads.'
+ }catch{message.textContent='Connection failed. Please try again.'}
+ finally{button.disabled=false;label.textContent='Download PDF'}
+}
+</script>
+</html>
