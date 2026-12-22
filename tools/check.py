@@ -10,12 +10,12 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={"width":375,"height":680})
     page.goto("http://127.0.0.1:5055/")
     page.screenshot(path=".tmp/ui.png")
-    page.fill("input","bad")
-    page.click("button:first-of-type")
+    page.fill("#url","bad")
+    page.click("#download")
     page.get_by_text("Paste a valid YouTube video link.").wait_for(timeout=4000)
-    page.fill("input","https://youtu.be/aircAruvnKk")
+    page.fill("#url","https://youtu.be/aircAruvnKk")
     with page.expect_download(timeout=45000) as event:
-        page.click("button:first-of-type")
+        page.click("#download")
     file = event.value
     print(file.suggested_filename)
     assert file.path().read_bytes().startswith(b"%PDF")

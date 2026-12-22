@@ -2,107 +2,258 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YouTube to PDF</title>
+<title>Study Notes</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100svh;display:grid;place-items:center;background:#faf9f6;color:#201f24;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif}
-main{text-align:center;width:min(510px,90vw);padding:40px 0}
-h1{font-size:clamp(34px,8vw,52px);letter-spacing:-.055em;margin:19px 0 10px}
-p{margin:0;color:#66656a;line-height:1.55}
-form{margin-top:32px;position:relative}
-input,button{width:100%;height:60px;border-radius:15px;font:inherit}
-input{background:white;border:1px solid #dcdad7;padding:0 16px 0 50px;box-shadow:0 2px 5px #29221b08}
-input:focus{outline:3px solid #ffdbd6;border-color:#ef574a}
-form>svg{position:absolute;left:18px;top:19px;color:#77747a}
-button{margin-top:14px;border:0;background:#df3029;color:white;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:0 4px 9px #c3332321}
-button:hover{background:#c72721}
-button:disabled{opacity:.7;cursor:progress}
-#summary{background:white;color:#232638;border:1px solid #ccc9c6;box-shadow:none;margin-top:10px}
-#summary:hover{background:#f2f1ee}
-#markdown{font-size:14px;height:30px;background:transparent;color:#4f5263;text-decoration:underline;box-shadow:none;margin-top:8px}
-#markdown[hidden],#summary[hidden]{display:none}
-#status{font-size:14px;margin-top:18px;min-height:44px}
+[hidden]{display:none!important}
+body{margin:0;background:#faf9f6;color:#24242b;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif;min-height:100svh;display:grid;place-items:center}
+main{width:min(540px,92vw);padding:30px 0}
+header{display:flex;align-items:center;justify-content:center;gap:12px}
+h1{font-size:clamp(32px,7vw,42px);letter-spacing:-.05em;margin:0}
+h2{font-size:18px;letter-spacing:-.03em;margin:0 0 13px}
+p{color:#62626a;font-size:14px;text-align:center;line-height:1.45;margin:12px 0 0}
+form{margin-top:28px;background:#fff;border-radius:24px;padding:clamp(16px,5vw,28px);border:1px solid #e8e5df;box-shadow:0 8px 26px #38352608}
+button,input,.pick{font:inherit;border:1px solid #dcdbe0;border-radius:12px;min-height:52px;color:inherit;width:100%;background:#fff}
+button,.pick{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600}
+button:hover,.pick:hover{background:#f8f7f5}
+:focus-visible{outline:3px solid #ee9e97;outline-offset:2px}
+button:disabled{opacity:.55;cursor:default}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:16px}
+.tabs button{font-size:clamp(12px,3.2vw,14px);padding:10px 0;flex-direction:column;gap:6px;min-height:76px}
+.tabs [aria-pressed=true]{color:#bf2b25;background:#fff4f1;border-color:#dc453a;box-shadow:inset 0 0 0 .4px #dc453a}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header svg{width:48px;height:54px}
+input{padding:0 13px 0 43px;background:#fafafa}
+.field{position:relative}
+.field svg{position:absolute;top:16px;left:13px;color:#777681}
+.panel p{font-size:13px;text-align:left;margin:10px 2px 0}
+.pick{border:1.5px dashed #bdbbc1;background:#fafafa;padding:12px;font-size:14px;overflow-wrap:anywhere}
+#record{color:#b32921;background:#fff4f1;border-color:#f6c6bd;margin-bottom:9px}
+audio{width:100%;margin-top:10px}
+hr{border:none;border-top:1px solid #eae8e5;margin:24px 0}
+.primary{background:#dc312a;color:white;border:0;box-shadow:0 3px 6px #80241214}
+.primary:hover{background:#c72721}
+#summary{margin-top:10px}
+#markdown{font-size:14px;min-height:34px;margin-top:8px;color:#565660;text-decoration:underline;border:0}
+#status{min-height:22px;overflow-wrap:anywhere}
+a{color:#aa302c}
+#save{display:block;text-align:center;padding:10px;font-size:14px;font-weight:600}
+#status:empty{display:none}
+#chooseSound{font-size:14px}
+#open{margin-top:12px}
+#address{padding:0 14px}
 </style>
 <main>
-<svg width="230" height="122" viewBox="0 0 230 122" aria-hidden="true">
-<g transform="rotate(-10 48 65)">
-<rect x="7" y="39" width="82" height="57" rx="16" fill="#ffd7cc"/>
-<rect x="7" y="34" width="82" height="57" rx="16" fill="#f53128"/>
-<path fill="white" d="M40 49L63 62L40 76Z"/></g>
-<g fill="none" stroke="#413c39" stroke-width="2.5" stroke-linecap="round">
-<path stroke-dasharray="3 6" d="M96 62Q122 38 144 62"/><path d="M144 51L146 64L133 65"/></g>
-<g transform="rotate(9 188 63)">
-<path fill="#e7e4de" d="M156 24H198L220 46V111H156Z"/>
-<path fill="white" stroke="#353139" stroke-width="2.5" stroke-linejoin="round" d="M156 18H198L220 40V105H156Z M198 18V40H220"/>
-<path stroke="#cdcac6" stroke-width="4" d="M166 51H209M166 61H199"/>
-<rect x="147" y="70" width="54" height="26" rx="5" fill="#df3029"/>
-<text x="157" y="89" font-family="Arial" font-weight="bold" font-size="17" fill="white">PDF</text></g>
-</svg>
-<h1>YouTube to PDF</h1>
-<p>Turn a YouTube video into an English transcript.</p>
-<form>
-<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>
-<input required type="text" inputmode="url" aria-label="YouTube video link" placeholder="Paste a YouTube link here" autocomplete="off">
-<button><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3V15M7 10L12 15L17 10M4 16V21H20V16"/></svg><span>Download PDF</span></button>
-<button id="summary"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 2h10l4 4v16H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Summary PDF</span></button>
+<header>
+<svg viewBox="0 0 48 54" aria-hidden="true"><rect x="4" y="6" width="32" height="43" rx="5" transform="rotate(-9 20 27)" fill="#ffcdc4" stroke="none"/><rect x="10" y="4" width="33" height="44" rx="5" fill="#df352c" stroke="none"/><path stroke="white" stroke-width="2.6" d="M18 16h17m-17 7h17m-17 7h10"/></svg>
+<h1>Study Notes</h1>
+</header>
+<p id="intro">Study from videos, PDFs and audio.</p>
+<form id="launcher" hidden>
+<h2>Connect to your Mac</h2>
+<input id="address" required placeholder="Mac Wi-Fi address" aria-label="Mac Wi-Fi address">
+<button id="open" class="primary">Open Study Notes</button>
+<p>Keep your Mac running on the same Wi-Fi.</p>
+</form>
+<form id="study">
+<section>
+<h2>Input</h2>
+<div class="tabs" role="group" aria-label="Input type">
+<button type="button" data-tab="youtube" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>YouTube</button>
+<button type="button" data-tab="document" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5zM14 2v5h5M9 12h6M9 16h6"/></svg>Import PDF</button>
+<button type="button" data-tab="audio" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8"/></svg>Record Audio</button>
+</div>
+<div class="panel" id="youtube">
+<div class="field"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg><input id="url" required inputmode="url" placeholder="Paste a YouTube link here" aria-label="YouTube video link"></div>
+<p>Uses English captions or YouTube’s English translation.</p>
+</div>
+<div class="panel" id="document" hidden>
+<input id="pdfFile" type="file" accept=".pdf,application/pdf" hidden>
+<button type="button" class="pick" id="choosePdf">Choose a PDF</button>
+<p>Choose a PDF with selectable text. Download PDF keeps the original. Summary PDF creates study notes with page references.</p>
+</div>
+<div class="panel" id="audio" hidden>
+<button type="button" id="record">● Start recording</button>
+<input id="sound" type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
+<button type="button" class="pick" id="chooseSound">Choose an audio file</button>
+<audio id="preview" controls hidden></audio>
+<a id="save" hidden>Save recording</a>
+<p id="micInfo">Record here or choose a saved recording. Your Mac transcribes speech into English.</p>
+</div>
+</section>
+<div id="outputs">
+<hr>
+<h2>Output</h2>
+<button class="primary" id="download"><svg viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15L17 10M4 16V21H20V16"/></svg><span>Download PDF</span></button>
+<button id="summary"><svg viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Summary PDF</span></button>
 <button id="markdown"><span>Download Markdown source</span></button>
-<p id="status" role="status">Uses English captions or YouTube’s English translation.</p>
+</div>
+<p id="status" role="status"></p>
 </form>
 </main>
 <script>
-const form=document.querySelector('form'), message=document.querySelector('#status')
-if(location.hostname.endsWith('.github.io')){
- const input=form.querySelector('input')
- const label=form.querySelector('span')
- document.querySelector('#summary').hidden=true
- document.querySelector('#markdown').hidden=true
- const saved=localStorage.getItem('macAddress') || ''
- input.placeholder='Mac Wi-Fi address, e.g. 192.168.1.20'
- input.setAttribute('aria-label','Mac Wi-Fi address')
- input.value=saved
- label.textContent='Open YouTube to PDF'
- message.textContent='Connect to the same Wi-Fi and enter the address shown by the Mac app. This browser remembers it.'
- form.onsubmit=event=>{
-  event.preventDefault()
-  const ip=input.value.trim().replace(/^http:\/\//,'').replace(/(:5055)?\/?$/,'')
-  if(!/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(ip) ||
-     ip.split('.').length!==4 || !ip.split('.').every(n=>/^(0|[1-9]\d{0,2})$/.test(n)&&Number(n)<=255)){
-    message.textContent='Enter a private IPv4 address from your Mac.'
-    return
+const $=id=>document.getElementById(id)
+const form=$('study'), statusBox=$('status'), tabs=[...document.querySelectorAll('[data-tab]')]
+const pages=location.hostname.endsWith('.github.io'), recorderOnly=pages && location.hash==='#record'
+const files={},handles={}
+let mode='youtube', recorder, timer, busy=false, recording=false
+function lock(){
+ for(const button of form.querySelectorAll('button'))button.disabled=busy || (recording && button.id!=='record')
+ $('url').disabled=mode!=='youtube'||busy
+}
+function selectTab(name){
+ mode=name
+ for(const tab of tabs){
+  const active=tab.dataset.tab===mode
+  $(tab.dataset.tab).hidden=!active
+  tab.setAttribute('aria-pressed',String(active))
+ }
+ $('preview').pause();$('save').hidden=name!=='audio'||!files.audio
+ statusBox.textContent=''
+ lock()
+}
+tabs.forEach(tab=>tab.onclick=()=>selectTab(tab.dataset.tab))
+if(pages && !recorderOnly){
+ form.hidden=true
+ $('launcher').hidden=false
+ $('address').value=localStorage.getItem('macAddress')||''
+ $('launcher').onsubmit=e=>{
+  e.preventDefault()
+  const ip=$('address').value.trim().replace(/^http:\/\//,'').replace(/(:5055)?\/?$/,'')
+  if(!/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(ip)||ip.split('.').length!==4||!ip.split('.').every(n=>/^(0|[1-9]\d{0,2})$/.test(n)&&Number(n)<=255)){
+   $('launcher').querySelector('p').textContent='Enter the private Wi-Fi address shown on your Mac.'
+   return
   }
   localStorage.setItem('macAddress',ip)
   location.assign('http://'+ip+':5055/')
  }
-}else form.onsubmit=async event=>{
- event.preventDefault()
- const button=event.submitter || form.querySelector('button'), label=button.querySelector('span')
- const notes=!!button.id, original=label.textContent
- const buttons=form.querySelectorAll('button')
- buttons.forEach(b=>b.disabled=true)
- label.textContent=button.id==='markdown'?'Preparing Markdown…':'Creating PDF…'
- message.textContent=notes?'Preparing notes for the full video… Long videos may take several minutes.':'Fetching captions and formatting your transcript…'
+}
+if(recorderOnly){
+ selectTab('audio')
+ document.querySelector('.tabs').hidden=$('outputs').hidden=$('chooseSound').hidden=true
+ $('intro').textContent='Record audio on this device'
+ $('micInfo').textContent='Stop and save the recording to Files. Return to the app and choose the saved file under Record Audio.'
+}
+if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder){
+ $('record').hidden=true
+ $('micInfo').textContent='Microphone access requires HTTPS or localhost. Record in Voice Memos, save to Files, then choose the file here.'
+ if(!pages){
+  const a=document.createElement('a')
+  a.href='https://rachana-mandlik.github.io/youtube-to-pdf/#record'
+  a.target='_blank';a.rel='noopener noreferrer';a.textContent=' Open secure recorder'
+  $('micInfo').append(a)
+ }
+}
+function selectFile(kind,file){
+ if(!file)return
+ statusBox.textContent=''
+ if(!file.size){statusBox.textContent='The file is empty. Please try again.';return}
+ if(file.size>=100*1024*1024){
+  delete files[kind];delete handles[kind]
+  if(kind==='audio'){
+   if($('preview').src)URL.revokeObjectURL($('preview').src)
+   $('preview').hidden=false
+   $('preview').src=URL.createObjectURL(file)
+   $('save').href=$('preview').src;$('save').download=file.name;$('save').hidden=false
+   $('chooseSound').textContent='Choose a smaller recording'
+  }else $('choosePdf').textContent='Choose a smaller PDF'
+  statusBox.textContent='Choose a file under 100 MB for processing.'
+  return
+ }
+ files[kind]=file
+ delete handles[kind]
+ if(kind==='document')$('choosePdf').textContent=file.name+' · Change'
+ else{
+  const player=$('preview')
+  if(player.src)URL.revokeObjectURL(player.src)
+  player.src=URL.createObjectURL(file)
+  player.hidden=false
+  $('chooseSound').textContent=file.name.startsWith('Recording ')?'Choose a different file':file.name+' · Change'
+  $('save').href=player.src
+  $('save').download=file.name
+  $('save').hidden=false
+ }
+}
+for(const [kind,id,btn] of [['document','pdfFile','choosePdf'],['audio','sound','chooseSound']]){
+ $(btn).onclick=()=>$(id).click()
+ $(id).onchange=()=>{selectFile(kind,$(id).files[0]);$(id).value=''}
+}
+$('record').onclick=async()=>{
+ if(recording){if(recorder?.state==='recording')recorder.stop();return}
+ let stream
+ busy=true;lock();statusBox.textContent='Waiting for microphone permission…'
  try{
-  const body=JSON.stringify({url:form.querySelector('input').value,poll:notes})
+  stream=await navigator.mediaDevices.getUserMedia({audio:true})
+  const parts=[]
+  recorder=new MediaRecorder(stream)
+  recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
+  recorder.onstop=()=>{
+   stream.getTracks().forEach(t=>t.stop())
+   clearInterval(timer);recording=false;lock()
+   $('record').textContent='● Record again'
+   const type=recorder.mimeType||parts[0]?.type||'audio/webm'
+   const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm'
+   selectFile('audio',new File(parts,'Recording '+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.'+ext,{type}))
+  }
+  recorder.start(1000)
+  recording=true;statusBox.textContent=''
+  const start=Date.now()
+  const tick=()=>{
+   const t=Math.floor((Date.now()-start)/1000)
+   $('record').textContent='■ Stop recording · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+  }
+  tick();timer=setInterval(tick,500)
+ }catch{
+  stream?.getTracks().forEach(t=>t.stop())
+  statusBox.textContent='Couldn’t start recording. Allow microphone access or choose a saved file.'
+ }finally{busy=false;lock()}
+}
+function save(blob,name){
+ const link=document.createElement('a')
+ link.download=name;link.href=URL.createObjectURL(blob)
+ document.body.append(link);link.click();link.remove()
+ setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+}
+form.onsubmit=async event=>{
+ event.preventDefault()
+ if(recording||busy||recorderOnly)return
+ const button=event.submitter||$('download'),notes=button.id!=='download'
+ const file=files[mode]
+ if(mode!=='youtube'&&!file){
+  statusBox.textContent=mode==='audio'?'Record audio or choose a saved file first.':'Choose a PDF first.'
+  return
+ }
+ if(mode==='document'&&!notes){save(file,file.name);statusBox.textContent='Original PDF downloaded.';return}
+ const label=button.querySelector('span'), original=label.textContent
+ busy=true;lock()
+ label.textContent=button.id==='markdown'?'Preparing Markdown…':'Creating PDF…'
+ statusBox.textContent=file?'Sending file to your Mac…':'Loading English captions…'
+ try{
+  if(file&&!handles[mode]){
+   const payload=new FormData()
+   payload.append('file',file)
+   const uploaded=await fetch('/import/'+(mode==='audio'?'audio':'pdf'),{method:'POST',headers:{'X-Study-Upload':'1'},body:payload})
+   if(!uploaded.ok){statusBox.textContent=uploaded.status===413?'Choose a file under 100 MB.':await uploaded.text();return}
+   handles[mode]=(await uploaded.json()).source
+  }
+  const body=JSON.stringify(file?{source:handles[mode],poll:true}:{url:$('url').value,poll:notes})
   let result
   do{
    result=await fetch(notes?'/'+button.id:'/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body})
-   if(result.status!==202) break
-   const {done,total}=await result.json()
-   message.textContent=total ? (done===total?'Formatting your study notes…':`Preparing notes · ${done} of ${total} sections complete. Keep this page open.`) : 'Loading the full transcript…'
-   await new Promise(resolve=>setTimeout(resolve,2500))
+   if(result.status!==202)break
+   const {done,total,processing}=await result.json()
+   statusBox.textContent=processing?(mode==='audio'?'Transcribing audio on your Mac…':'Reading document…'):total?(done===total?'Formatting your study notes…':`Preparing notes · ${done} of ${total} sections complete. Keep this page open.`):'Preparing your study notes…'
+   await new Promise(resolve=>setTimeout(resolve,2000))
   }while(true)
   if(!result.ok){
-   message.textContent=result.status===413?'This link is too long.':await result.text()
+   if(file)delete handles[mode]
+   statusBox.textContent=result.status===413?'This input is too large.':await result.text()
    return
   }
-  const link=document.createElement('a')
-  link.download=decodeURIComponent(result.headers.get('Content-Disposition').split("''")[1])
-  link.href=URL.createObjectURL(await result.blob())
-  link.click()
-  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
-  message.textContent='Your file is ready. Check your downloads.'
- }catch{message.textContent='Connection failed. Please try again.'}
- finally{buttons.forEach(b=>b.disabled=false);label.textContent=original}
+  save(await result.blob(),decodeURIComponent(result.headers.get('Content-Disposition').split("''")[1]))
+  statusBox.textContent='Your file is ready. Check your downloads.'
+ }catch{statusBox.textContent='Connection failed. Check that the Mac app is running.'}
+ finally{busy=false;lock();label.textContent=original}
 }
 </script>
 </html>

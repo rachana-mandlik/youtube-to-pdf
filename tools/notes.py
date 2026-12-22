@@ -62,6 +62,10 @@ def label(value):
 
 
 def link(key, start):
+    if key.startswith("pdf:"):
+        return f"Page {start}"
+    if key.startswith("audio:"):
+        return f"{start//60:02}:{start%60:02}"
     return f"[{start//60:02}:{start%60:02}](https://youtu.be/{key}?t={start})"
 
 
@@ -173,13 +177,13 @@ def comparison(chunks, key):
     return ""
 
 
-def video_map(chapters):
+def video_map(chapters, document=False):
     # Preserve the order of the video, including its ending. Split long maps for print.
     blocks = []
     count = (len(chapters) + 5) // 6
     for i in range(count):
         group = chapters[i*len(chapters)//count:(i+1)*len(chapters)//count]
-        blocks.append(flow([f"{t//60:02}:{t%60:02} {topic}" for t, topic in group]))
+        blocks.append(flow([f"Page {t} {topic}" if document else f"{t//60:02}:{t%60:02} {topic}" for t, topic in group]))
     return "\n\n".join(blocks)
 
 
@@ -240,7 +244,20 @@ def details(text, lesson):
 def compose(title, key, chunks, answers):
     out = ["# " + md(title), f"[Watch video](https://youtu.be/{key}) · English study notes · Approximate timestamps",
            "> [Unverified] Based on captions. Audio and on-screen details could not be checked independently."]
-    sources = {link(key, t): text for t, text in chunks}
+    document = key.startswith("pdf:")
+    audio = key.startswith("audio:")
+    if document:
+        out[1:] = ["Imported PDF · English study notes · PDF page numbers",
+                   "> [Unverified] Based on extracted text. Images and scanned pages are not interpreted."]
+    elif audio:
+        out[1:] = ["Audio recording · English study notes · Approximate timestamps",
+                   "> [Unverified] Automatic speech recognition may miss or mishear words."]
+    kind = "document" if document else "recording" if audio else "video"
+    source_name = "document" if document else "transcript" if audio else "captions"
+    sources = {}
+    for t, text in chunks:
+        ref = link(key, t)
+        sources[ref] = sources.get(ref, "") + " " + text
     chapters, ideas, lessons, reviews, processes = [], [], [], [], []
     for i, (start, text) in enumerate(chunks):
         obj = answers[i] if i < len(answers) else {}
@@ -251,9 +268,9 @@ def compose(title, key, chunks, answers):
         ideas.append((obj.get("idea", quotes[0]), source))
         lesson = [f"### {i+1}. {md(topic)} · {source}"]
         if re.search(r'\b(inaudible|unintelligible|unclear audio)\b|\[\s*__+\s*\]', text, re.I):
-            lesson.append("> [Unverified] The captions mark a gap in this passage.")
+            lesson.append("> [Unverified] The source marks a gap in this passage.")
         if not obj.get("step"):
-            lesson.append("> [Unverified] No reliable explanation was generated. Caption excerpt follows.")
+            lesson.append("> [Unverified] No reliable explanation was generated. Source excerpt follows.")
         seen = set()
         for field, prefix in (("definition", ""), ("step", "**How it works** — "), ("example", "**Example from the video** — ")):
             value = obj.get(field, quotes[-1] if field == "step" else "")
@@ -263,7 +280,7 @@ def compose(title, key, chunks, answers):
                 # Copy the actual source sentence even when the model paraphrased it.
                 quote = evidence(text, value)
                 if quote and quote not in seen and len(quote.split()) >= 7:
-                    lesson.append(f"**In the video** — “{md(quote)}”")
+                    lesson.append(f"**In the {kind}** — “{md(quote)}”")
                 continue
             seen.add(value.casefold())
             lesson.append(prefix + grounded(value, text))
@@ -274,7 +291,7 @@ def compose(title, key, chunks, answers):
                 primary = text[:-len(overlap)].strip()
         extra = details(primary, lesson)
         if extra:
-            lesson.extend(["**Supporting details from the captions**", "\n".join(extra)])
+            lesson.extend([f"**Supporting details from the {source_name}**", "\n".join(extra)])
         lessons.append(lesson)
         if obj.get('review') and obj.get('step') and '?' in obj['review']:
             question = obj['review'].split("?")[0].strip() + "?"
@@ -295,7 +312,7 @@ def compose(title, key, chunks, answers):
     if len(bullets) < 3:
         out.append("> [Unverified] Too little material for three distinct takeaways.")
     out += ["## Executive Summary", "\n".join(f"- {grounded(s, sources[ref])} {ref}" for s, ref in bullets)]
-    out += ["## How the video unfolds", "[Inference] Arrows follow the order of the lesson.", video_map(spread(chapters, 12))]
+    out += [f"## How the {kind} unfolds", "[Inference] Arrows follow the order of the lesson.", video_map(spread(chapters, 12), document)]
     out += ["## Core Concepts & Definitions", "### Step-by-Step Breakdown"]
     for first in range(0, len(lessons), 6):
         candidates = [p for p in processes if first <= p[1] < first+6]
@@ -315,7 +332,7 @@ def compose(title, key, chunks, answers):
                 distinctions.append(f"“{md(sentence)}” {link(key,t)}")
     if distinctions:
         out.extend(distinctions[:2])
-    out += ["[Inference] Explain each answer in your own words, then check the linked passage.",
+    out += ["[Inference] Explain each answer in your own words, then check the source passage.",
             "\n".join(reviews) or "\n".join(
                 f"- How would you explain **{md(topic)}** in your own words? {link(key,t)}"
                 for t, topic in chapters)]
@@ -323,7 +340,7 @@ def compose(title, key, chunks, answers):
 
 
 def summary(title, key, captions, progress=None):
-    chunks = sections(captions)
+    chunks = [(p.start, p.text) for p in captions] if key.startswith("pdf:") else sections(captions)
     if not chunks:
         raise ValueError("No readable captions")
     if progress:

@@ -1,6 +1,16 @@
-# YouTube to PDF
+# Study Notes
 
 Paste a public YouTube URL to download a timestamped PDF named after the video. Prefers human-written English captions, then automatic English captions, then YouTube translation into English. If none are available, no PDF is generated. YouTube may block requests from some networks.
+
+## Input and output
+
+- YouTube produces an English transcript and timestamped notes.
+- Import PDF accepts documents with selectable text. Download PDF saves the original locally. Summary PDF and Markdown use extracted text and page numbers. Images and scanned pages require separate OCR.
+- Record Audio records a microphone or accepts an audio file. Download PDF exports the English transcript. Summary PDF and Markdown use the transcription. The multilingual Whisper Base model runs on the Mac. Recognition and translation can be inaccurate.
+
+Use files under 100 MB. Files are sent to the Mac when processing is requested. Temporary input handles expire after an hour or earlier under load. Use trusted Wi-Fi only. The local network connection uses plain HTTP.
+
+Microphone access requires a secure context. On the Mac use localhost. On iPhone, use the HTTPS recorder linked under Record Audio, save the file, then choose it in the local app. You can also save a Voice Memo to Files and select it. The standalone recorder does not upload audio.
 
 ## Mac setup
 
@@ -9,6 +19,7 @@ Run from the project directory with Python 3.10 or later.
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+.venv/bin/python tools/setup_audio.py
 PLAYWRIGHT_BROWSERS_PATH=.venv/browsers .venv/bin/playwright install chromium --only-shell
 .venv/bin/python tools/app.py
 ```
@@ -36,7 +47,7 @@ mkdir -p .tmp
 swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v3
 ```
 
-Summary PDF renders the same GitHub-flavored Markdown available from Download Markdown source. The Markdown contains separate Mermaid fences. The two formats reuse generated notes within the same 15-minute cache window. Notes use English captions only. The app does not listen to audio or inspect video frames. Generated text, diagrams and automatically detected data comparisons can contain errors. Verify them against linked timestamps.
+Summary PDF renders the same GitHub-flavored Markdown available from Download Markdown source. The Markdown contains separate Mermaid fences. The two formats reuse generated notes within the same 15-minute cache window. YouTube notes use English captions only. The app does not inspect video frames. Generated text, diagrams and automatically detected data comparisons can contain errors. Verify them against linked timestamps.
 
 The app processes all available English captions in chronological order, including the final section. The overview flowchart highlights up to 12 milestones. Every section gets a timestamped entry in the detailed notes. The page shows progress during generation. Keep the Mac awake and the browser page open. Large videos can take many minutes.
 

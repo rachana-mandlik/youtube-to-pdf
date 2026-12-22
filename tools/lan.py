@@ -18,4 +18,4 @@ if __name__ == "__main__":
             abort(403)
 
     print(f"http://{host}:5055/", flush=True)
-    serve(app, host=host, port=5055, threads=2, max_request_body_size=8192)
+    serve(app, host=host, port=5055, threads=2, max_request_body_size=100 * 1024 * 1024)

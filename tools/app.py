@@ -6,8 +6,10 @@ from pypdf import PdfReader
 from functools import lru_cache
 from time import monotonic
 if __package__:
+    from . import inputs
     from .notes import summary
 else:
+    import inputs
     from notes import summary
 import re
 from html import escape
@@ -100,6 +102,8 @@ def render(title, key, captions):
     b{{padding-top:5px;min-width:50px}}</style>
     <b>ENGLISH TRANSCRIPT</b><h1 dir=auto>{escape(title)}</h1>
     <a href="https://youtu.be/{key}">youtu.be/{key}</a>"""
+    if ":" in key:
+        html = html.split('<a href=')[0]
     for start, lines in blocks:
         html += f'<section><b>{start//60:02}:{start%60:02}</b><div dir="auto">{escape(" ".join(lines))}</div></section>'
     return print_pdf(html)
@@ -138,6 +142,24 @@ def print_pdf(html, markdown=False):
         return data
 
 
+@app.post("/import/<kind>")
+def upload(kind):
+    if kind not in ("audio", "pdf") or request.headers.get("X-Study-Upload") != "1":
+        return "Invalid upload.", 400
+    request.max_content_length = 100 * 1024 * 1024
+    file = request.files.get("file")
+    if not file:
+        return "Select a file first.", 400
+    data = file.read()
+    if not data:
+        return "This file is empty.", 400
+    title = Path(file.filename).stem[:180] or "Study notes"
+    try:
+        return {"source": inputs.register(kind, title, data)}
+    except inputs.InputError as exc:
+        return str(exc), 422
+
+
 @app.get("/")
 def index():
     return (ROOT.parent / "docs/index.html").read_text()
@@ -158,8 +180,15 @@ jobs_lock = Lock()
 jobs = {}
 
 
+def load_source(key):
+    if ":" in key:
+        title, future = inputs.lookup(key)
+        return title, future.result()
+    return cached_video(key, int(monotonic() // 900))
+
+
 def prepare(key):
-    title, captions = cached_video(key, int(monotonic() // 900))
+    title, captions = load_source(key)
     def report(done, total):
         with jobs_lock:
             jobs[key]["progress"] = (done, total)
@@ -195,6 +224,16 @@ def pdf():
         key = video_id(str(request.json.get("url","")).strip()) if isinstance(request.json, dict) else None
     except ValueError:
         key = None
+    imported = request.json.get("source") if isinstance(request.json, dict) else None
+    if isinstance(imported, str) and imported.startswith(("audio:", "pdf:")):
+        key = imported
+        try:
+            _, future = inputs.lookup(key)
+            if not future.done():
+                return {"processing": True}, 202
+            future.result()
+        except inputs.InputError as exc:
+            return str(exc), 422
     if not key:
         return "Paste a valid YouTube video link.", 400
     try:
@@ -216,7 +255,7 @@ def pdf():
                 raise
             data = source.encode() if markdown else print_pdf(source, markdown=True)
         else:
-            title, captions = cached_video(key, int(monotonic() // 900))
+            title, captions = load_source(key)
             data = render(title, key, captions)
     except PageLimitError:
         return "Could not fit these notes within 3–200 pages. The full Markdown is available.", 422
@@ -228,7 +267,7 @@ def pdf():
         return "YouTube blocked this request. Please try again later.", 503
     except Exception:
         app.logger.exception("Transcript export failed")
-        return "Couldn’t create the PDF. Check that the video is public and try again.", 502
+        return "Couldn’t create the file. Check your input and try again.", 502
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', '-', title).strip(' .')
     name = name.encode()[:240].decode(errors="ignore") or key
     if notes:
