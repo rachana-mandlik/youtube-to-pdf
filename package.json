@@ -1,1 +1,1 @@
-{"private":true,"dependencies":{"marked":"16.4.2","mermaid":"11.17.2"}}
+{"private":true,"dependencies":{"marked":"16.4.2","mermaid":"11.17.2","pdfjs-dist":"5.7.284"}}

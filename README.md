@@ -8,7 +8,7 @@ Paste a public YouTube URL to download a timestamped PDF named after the video. 
 - Import PDF accepts documents with selectable text. Transcript PDF saves the original locally. Summary PDF and Markdown use extracted text and page numbers. Images and scanned pages require separate OCR.
 - Record Audio records a microphone or accepts an audio file. Transcript PDF exports the English transcript. Summary PDF and Markdown use the transcription. The multilingual Whisper Base model runs on the Mac. Recognition and translation can be inaccurate.
 
-Use files under 100 MB. Files are sent to the Mac when processing is requested. Temporary input handles expire after an hour or earlier under load. Use trusted Wi-Fi only. The local network connection uses plain HTTP.
+Use files under 100 MB. PDF.js reads PDFs in your browser. The browser sends the filename and text by page to the Mac for notes, with a 32 MB text request limit. Audio files are sent to the Mac for transcription. Temporary input handles expire after an hour or earlier under load. Use trusted Wi-Fi only. The local network connection uses plain HTTP.
 
 Microphone access requires a secure context. On the Mac use localhost. On iPhone, use the HTTPS recorder linked under Record Audio, save the file, then choose it in the local app. You can also save a Voice Memo to Files and select it. The standalone recorder does not upload audio.
 
@@ -40,7 +40,7 @@ GitHub Pages can publish the /docs directory on main. The Pages site remembers t
 
 ## Study notes and Markdown
 
-Use Node.js 20+ and run `npm ci --ignore-scripts` in the project root for the local Markdown and Mermaid renderers. For on-device generation enable Apple Intelligence on a compatible Mac with macOS 26+ and Swift command line tools. Run the following after setup, changes to Notes.swift or clearing .tmp.
+Use Node.js 22.13+ and run `npm ci --ignore-scripts` in the project root for the local Markdown and Mermaid renderers. For on-device generation enable Apple Intelligence on a compatible Mac with macOS 26+ and Swift command line tools. Run the following after setup, changes to Notes.swift or clearing .tmp.
 
 ```sh
 mkdir -p .tmp

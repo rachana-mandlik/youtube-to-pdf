@@ -70,7 +70,7 @@ a{color:#aa302c}
 <div class="panel" id="document" hidden>
 <input id="pdfFile" type="file" accept=".pdf,application/pdf" hidden>
 <button type="button" class="pick" id="choosePdf">Choose a PDF</button>
-<p>Choose a PDF with selectable text. Transcript PDF keeps the original. Summary PDF creates study notes with page references.</p>
+<p>Transcript PDF keeps the original. For notes, this device sends only extracted text and the file name to your Mac. Use a PDF with selectable text.</p>
 </div>
 <div class="panel" id="audio" hidden>
 <button type="button" id="record">● Start recording</button>
@@ -176,7 +176,7 @@ function selectFile(kind,file){
 }
 for(const [kind,id,btn] of [['document','pdfFile','choosePdf'],['audio','sound','chooseSound']]){
  $(btn).onclick=()=>$(id).click()
- $(id).onchange=()=>{selectFile(kind,$(id).files[0]);$(id).value=''}
+ $(id).onchange=()=>selectFile(kind,$(id).files[0])
 }
 $('record').onclick=async()=>{
  if(recording){if(recorder?.state==='recording')recorder.stop();return}
@@ -214,6 +214,76 @@ function save(blob,name){
  document.body.append(link);link.click();link.remove()
  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
 }
+class Notice extends Error{}
+function bounded(task,ms,message){
+ let timer
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Notice(message)),ms)})
+ return Promise.race([task,timeout]).finally(()=>clearTimeout(timer))
+}
+async function readPages(file){
+ const connection='Could not load the PDF reader from your Mac. Check Wi-Fi and reload the app.'
+ const unreadable='Could not read the PDF. Save it to On My iPhone in Files, then select it again.'
+ let loading
+ try{
+  statusBox.textContent='Opening PDF on this device…'
+  const bytes=await bounded(file.arrayBuffer(),45000,unreadable)
+  statusBox.textContent='Loading the PDF reader…'
+  const reader=await bounded(import('/reader/pdf.min.mjs'),30000,connection).catch(()=>{throw new Notice(connection)})
+  reader.GlobalWorkerOptions.workerSrc='/reader/pdf.worker.min.mjs'
+  loading=reader.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useWorkerFetch:false,disableFontFace:true})
+  const pdf=await bounded(loading.promise,45000,'The PDF took too long to open. Try a smaller, unlocked copy.')
+  const pages=[]
+  for(let i=1;i<=pdf.numPages;i++){
+   statusBox.textContent='Reading PDF on this device · Page '+i+' of '+pdf.numPages
+   const text=await bounded((async()=>{
+    const page=await pdf.getPage(i)
+    try{
+     const content=await page.getTextContent()
+     return content.items.map(item=>item.str||'').join(' ').replace(/\s+/g,' ').trim()
+    }finally{page.cleanup()}
+   })(),30000,'Could not read page '+i+'. Try exporting a fresh PDF.')
+   pages.push(text)
+   if(i%5===0)await new Promise(resolve=>setTimeout(resolve,0))
+  }
+  if(!pages.some(Boolean))throw new Notice('This PDF has no selectable text. Use a text-based PDF or run OCR first.')
+  return pages
+ }catch(err){
+  if(err instanceof Notice)throw err
+  if(err.name==='PasswordException')throw new Notice('Unlock this PDF before importing it.')
+  throw new Notice(unreadable)
+ }finally{if(loading)loading.destroy().catch(()=>{})}
+}
+async function sendInput(file){
+ const pdf=mode==='document'
+ let payload
+ if(pdf){
+  const pages=await readPages(file)
+  payload=JSON.stringify({name:file.name,pages})
+ }else{
+  payload=new FormData()
+  payload.append('file',file)
+ }
+ const what=pdf?'extracted text':'audio'
+ statusBox.textContent='Sending '+what+' to your Mac…'
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest()
+  xhr.open('POST',pdf?'/import/text':'/import/audio')
+  xhr.timeout=pdf?45000:180000
+  xhr.setRequestHeader('X-Study-Upload','1')
+  if(pdf)xhr.setRequestHeader('Content-Type','application/json')
+  xhr.upload.onprogress=e=>{
+   if(e.lengthComputable)statusBox.textContent='Sending '+what+' to your Mac · '+Math.round(e.loaded/e.total*100)+'%'
+  }
+  xhr.upload.onload=()=>{statusBox.textContent='Waiting for your Mac to confirm receipt…'}
+  xhr.onerror=xhr.ontimeout=()=>reject(new Notice('Your Mac did not respond. Keep it awake, check that both devices are on the same Wi-Fi and try again.'))
+  xhr.onload=()=>{
+   if(xhr.status===413)return reject(new Notice('The input is too large. Split it into smaller parts.'))
+   if(xhr.status!==200)return reject(new Notice('Your Mac could not accept this input. Please try again.'))
+   try{resolve(JSON.parse(xhr.responseText).source)}catch{reject(new Notice('Reload this page to reconnect to the Mac app.'))}
+  }
+  xhr.send(payload)
+ })
+}
 form.onsubmit=async event=>{
  event.preventDefault()
  if(recording||busy||recorderOnly)return
@@ -227,19 +297,14 @@ form.onsubmit=async event=>{
  const label=button.querySelector('span'), original=label.textContent
  busy=true;lock()
  label.textContent=button.id==='markdown'?'Preparing Markdown…':'Creating PDF…'
- statusBox.textContent=file?'Sending file to your Mac…':'Loading English captions…'
+ statusBox.textContent=file?'Preparing input…':'Loading English captions…'
  try{
-  if(file&&!handles[mode]){
-   const payload=new FormData()
-   payload.append('file',file)
-   const uploaded=await fetch('/import/'+(mode==='audio'?'audio':'pdf'),{method:'POST',headers:{'X-Study-Upload':'1'},body:payload})
-   if(!uploaded.ok){statusBox.textContent=uploaded.status===413?'Choose a file under 100 MB.':await uploaded.text();return}
-   handles[mode]=(await uploaded.json()).source
-  }
+  if(file&&!handles[mode])handles[mode]=await sendInput(file)
+  if(file)statusBox.textContent='Your Mac received the input. Preparing the download…'
   const body=JSON.stringify(file?{source:handles[mode],poll:true}:{url:$('url').value,poll:notes})
   let result
   do{
-   result=await fetch(notes?'/'+button.id:'/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body})
+   result=await bounded(fetch(notes?'/'+button.id:'/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body}),90000,'The Mac did not respond. Check Wi-Fi and try the same button again.')
    if(result.status!==202)break
    const {done,total,processing}=await result.json()
    statusBox.textContent=processing?(mode==='audio'?'Transcribing audio on your Mac…':'Reading document…'):total?(done===total?'Formatting your study notes…':`Preparing notes · ${done} of ${total} sections complete. Keep this page open.`):'Preparing your study notes…'
@@ -250,9 +315,9 @@ form.onsubmit=async event=>{
    statusBox.textContent=result.status===413?'This input is too large.':await result.text()
    return
   }
-  save(await result.blob(),decodeURIComponent(result.headers.get('Content-Disposition').split("''")[1]))
+  save(await bounded(result.blob(),120000,'The download timed out. Check Wi-Fi and retry.'),decodeURIComponent(result.headers.get('Content-Disposition').split("''")[1]))
   statusBox.textContent='Your file is ready. Check your downloads.'
- }catch{statusBox.textContent='Connection failed. Check that the Mac app is running.'}
+ }catch(error){statusBox.textContent=error instanceof Notice?error.message:'Connection failed. Check that the Mac app is running.'}
  finally{busy=false;lock();label.textContent=original}
 }
 </script>

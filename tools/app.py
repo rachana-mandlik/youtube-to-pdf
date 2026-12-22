@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 
 import requests
-from flask import Flask, request, Response
+from flask import Flask, request, Response, send_from_directory
 from playwright.sync_api import sync_playwright
 from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled, RequestBlocked
 
@@ -142,6 +142,30 @@ def print_pdf(html, markdown=False):
         return data
 
 
+@app.get("/reader/<name>")
+def reader_asset(name):
+    if name not in ("pdf.min.mjs", "pdf.worker.min.mjs"):
+        return "Not found", 404
+    return send_from_directory(ROOT.parent / "node_modules/pdfjs-dist/legacy/build",
+                               name, mimetype="text/javascript")
+
+
+@app.post("/import/text")
+def import_text():
+    if not request.is_json or request.headers.get("X-Study-Upload") != "1":
+        return "Invalid document.", 400
+    request.max_content_length = 32 * 1024 * 1024
+    payload = request.get_json(silent=True)
+    pages = payload.get("pages") if isinstance(payload, dict) else None
+    if not isinstance(pages, list) or not pages or not all(isinstance(s, str) for s in pages):
+        return "No readable pages received.", 422
+    title = Path(str(payload.get("name", ""))).stem[:180] or "Study notes"
+    try:
+        return {"source": inputs.register("pdf", title, pages)}
+    except inputs.InputError as exc:
+        return str(exc), 422
+
+
 @app.post("/import/<kind>")
 def upload(kind):
     if kind not in ("audio", "pdf") or request.headers.get("X-Study-Upload") != "1":
@@ -162,7 +186,7 @@ def upload(kind):
 
 @app.get("/")
 def index():
-    return (ROOT.parent / "docs/index.html").read_text()
+    return Response((ROOT.parent / "docs/index.html").read_text(), headers={"Cache-Control":"no-store"})
 
 
 @lru_cache(maxsize=8)

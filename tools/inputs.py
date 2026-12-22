@@ -24,28 +24,32 @@ def pdf_text(data):
         reader = PdfReader(BytesIO(data))
         if reader.is_encrypted and not reader.decrypt(""):
             raise InputError("Unlock the PDF before importing it.")
-        passages = []
-        for number, page in enumerate(reader.pages, 1):
-            text = " ".join((page.extract_text() or "").split())
-            if not text:
-                continue
-            while text:
-                cut = len(text)
-                if cut > 2800:
-                    cut = max(text.rfind(". ", 1400, 2800)+1, 0)
-                    if not cut:
-                        cut = text.rfind(" ", 1500, 2800)
-                    if cut <= 0:
-                        cut = 2800
-                passages.append(Passage(number, text[:cut]))
-                text = text[cut:].strip()
-        if not passages:
-            raise InputError("No readable text found. Use a PDF with selectable text or run OCR first.")
-        return passages
+        return page_text((page.extract_text() or "" for page in reader.pages))
     except InputError:
         raise
     except Exception as exc:
         raise InputError("Could not read the PDF. Check that it opens and is unlocked.") from exc
+
+
+def page_text(pages):
+    passages = []
+    for number, page in enumerate(pages, 1):
+        text = " ".join(page.split())
+        if not text:
+            continue
+        while text:
+            cut = len(text)
+            if cut > 2800:
+                cut = max(text.rfind(". ", 1400, 2800)+1, 0)
+                if not cut:
+                    cut = text.rfind(" ", 1500, 2800)
+                if cut <= 0:
+                    cut = 2800
+            passages.append(Passage(number, text[:cut]))
+            text = text[cut:].strip()
+    if not passages:
+        raise InputError("No readable text found. Use a PDF with selectable text or run OCR first.")
+    return passages
 
 
 @lru_cache(maxsize=1)
@@ -89,7 +93,8 @@ def register(kind, title, data):
             if not complete:
                 raise InputError("Several files are processing. Try again shortly.")
             uploads.pop(complete[0])
-        future = worker.submit(pdf_text if kind == "pdf" else transcript, data)
+        loader = page_text if isinstance(data, list) else pdf_text
+        future = worker.submit(loader if kind == "pdf" else transcript, data)
         uploads[key] = (title, future)
     def cleanup(_):
         timer = Timer(3600, expire, args=(key,))
