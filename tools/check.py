@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     file = event.value
     print(file.suggested_filename)
     assert file.path().read_bytes().startswith(b"%PDF")
-    with page.expect_download(timeout=160000) as event:
+    with page.expect_download(timeout=260000) as event:
         page.click("#summary")
     notes = event.value
     assert notes.suggested_filename.endswith(" - Summary.pdf")
@@ -29,5 +29,6 @@ with sync_playwright() as pw:
     event.value.save_as(".tmp/summary.md")
     source = Path(".tmp/summary.md").read_text()
     assert "## Executive Summary" in source and "flowchart TD" in source
-    assert "mindmap" in source and "xychart-beta" in source
+    assert "How the video unfolds" in source and "How it works" in source
+    assert "xychart-beta" not in source
     browser.close()

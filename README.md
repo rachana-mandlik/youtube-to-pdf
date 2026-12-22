@@ -33,11 +33,11 @@ Use Node.js 20+ and run `npm ci --ignore-scripts` in the project root for the lo
 
 ```sh
 mkdir -p .tmp
-swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v2
+swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v3
 ```
 
 Summary PDF renders the same GitHub-flavored Markdown available from Download Markdown source. The Markdown contains separate Mermaid fences. The two formats reuse generated notes within the same 15-minute cache window. Notes use English captions only. The app does not listen to audio or inspect video frames. Generated text, diagrams and automatically detected data comparisons can contain errors. Verify them against linked timestamps.
 
-The app samples 18 sections for very long videos. When the model is unavailable it labels the affected sections and uses caption excerpts. When it cannot identify a process it labels a suggested review flow as an inference. Figures use caption values grouped by apparent units. Comparisons without numerical data may use a categorical diagram.
+The app samples 18 sections for very long videos. When the model is unavailable it labels the affected sections and uses caption excerpts. The first flowchart follows timestamped topics in order. A second diagram may illustrate a multistep mechanism. Charts require explicit changes in a measured quantity with consistent units. Incidental numbers and simple ranges stay in the prose.
 
 Run `.venv/bin/python -m unittest discover -s tools` for offline tests. The live browser test uses a public video and writes temporary downloads to .tmp.
