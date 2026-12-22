@@ -1,5 +1,6 @@
 from app import sync_playwright, video_id
 from pathlib import Path
+from pypdf import PdfReader
 Path(".tmp").mkdir(exist_ok=True)
 
 assert not video_id("https://fake.youtube.com/watch?v=aircAruvnKk")
@@ -24,6 +25,7 @@ with sync_playwright() as pw:
     assert notes.suggested_filename.endswith(" - Summary.pdf")
     notes.save_as(".tmp/summary.pdf")
     assert notes.path().read_bytes().startswith(b"%PDF")
+    assert 3 <= len(PdfReader(".tmp/summary.pdf").pages) <= 200
     with page.expect_download(timeout=30000) as event:
         page.click("#markdown")
     event.value.save_as(".tmp/summary.md")

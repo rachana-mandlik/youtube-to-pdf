@@ -17,7 +17,7 @@ def sections(captions):
         text = " ".join(line.text.split())
         if not text:
             continue
-        if not parts or size + len(text) > 5400 or (size > 3400 and parts[-1][1][-1].endswith((".", "!", "?"))):
+        if not parts or size + len(text) > 3200 or line.start - parts[-1][0] >= 150 or (size > 1850 and parts[-1][1][-1].endswith((".", "!", "?"))):
             parts.append((int(line.start), []))
             size = 0
         parts[-1][1].append(text)
@@ -114,22 +114,24 @@ def decode(line, text):
     return fields
 
 
-def generate(chunks):
+def generate(chunks, progress=None):
     if not MODEL.is_file():
         return []
     answers = []
     with busy:
-        for i in range(0, len(chunks), 6):
-            batch = chunks[i:i+6]
+        for i in range(0, len(chunks), 3):
+            batch = chunks[i:i+3]
             try:
                 result = subprocess.run([MODEL], input=json.dumps([s for _, s in batch]),
                                         text=True, capture_output=True, timeout=240, check=True)
                 lines = result.stdout.splitlines()
-                if len(lines) != len(batch):
-                    return answers
-                answers.extend(decode(line, s) for line, (_, s) in zip(lines, batch))
             except (OSError, subprocess.SubprocessError):
-                break
+                lines = []
+            if len(lines) != len(batch):
+                lines = ["null"] * len(batch)
+            answers.extend(decode(line, s) for line, (_, s) in zip(lines, batch))
+            if progress:
+                progress(len(answers), len(chunks))
     return answers
 
 
@@ -209,6 +211,32 @@ def grounded(value, text):
     return ("[Inference] " if not evidence(text, value) else "") + md(value)
 
 
+def details(text, lesson):
+    """Select additional evidence from successive parts of the passage."""
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    if len(sentences) < 3:
+        return []
+    used = " ".join(lesson).lower()
+    result = []
+    groups = min(3, max(1, len(sentences) // 4))
+    for i in range(groups):
+        block = sentences[i*len(sentences)//groups:(i+1)*len(sentences)//groups]
+        choices = [s for s in block if 8 <= len(s.split()) <= 48 and md(s).lower() not in used
+                   and not re.search(r"subscribe|sponsor|like and share|thank you for watching", s, re.I)]
+        if not choices:
+            continue
+        def score(s):
+            terms = set(re.findall(r"\b[a-z]{5,}\b", s.lower()))
+            novel = sum(word not in used for word in terms)
+            return novel / len(s.split())**0.5 + bool(re.search(
+                r"\d|\b(because|therefore|means|example|instead|unless|however|depends)\b", s, re.I))
+        best = max(choices, key=score)
+        if score(best) > 0:
+            result.append(f"- “{md(best)}”")
+            used += " " + md(best).lower()
+    return result
+
+
 def compose(title, key, chunks, answers):
     out = ["# " + md(title), f"[Watch video](https://youtu.be/{key}) · English study notes · Approximate timestamps",
            "> [Unverified] Based on captions. Audio and on-screen details could not be checked independently."]
@@ -239,6 +267,14 @@ def compose(title, key, chunks, answers):
                 continue
             seen.add(value.casefold())
             lesson.append(prefix + grounded(value, text))
+        primary = text
+        if i+1 < len(chunks):
+            overlap = chunks[i+1][1][:450].rsplit(". ", 1)[0]
+            if overlap and text.endswith(" " + overlap):
+                primary = text[:-len(overlap)].strip()
+        extra = details(primary, lesson)
+        if extra:
+            lesson.extend(["**Supporting details from the captions**", "\n".join(extra)])
         lessons.append(lesson)
         if obj.get('review') and obj.get('step') and '?' in obj['review']:
             question = obj['review'].split("?")[0].strip() + "?"
@@ -259,11 +295,13 @@ def compose(title, key, chunks, answers):
     if len(bullets) < 3:
         out.append("> [Unverified] Too little material for three distinct takeaways.")
     out += ["## Executive Summary", "\n".join(f"- {grounded(s, sources[ref])} {ref}" for s, ref in bullets)]
-    out += ["## How the video unfolds", "[Inference] Arrows follow the order of the lesson.", video_map(chapters)]
+    out += ["## How the video unfolds", "[Inference] Arrows follow the order of the lesson.", video_map(spread(chapters, 12))]
     out += ["## Core Concepts & Definitions", "### Step-by-Step Breakdown"]
-    if processes:
-        _, index, actions = max(processes, key=lambda p: p[0])
-        lessons[index] += ["[Inference] How the steps fit together", flow(actions)]
+    for first in range(0, len(lessons), 6):
+        candidates = [p for p in processes if first <= p[1] < first+6]
+        if candidates:
+            _, index, actions = max(candidates, key=lambda p: p[0])
+            lessons[index] += ["[Inference] How the steps fit together", flow(actions)]
     for lesson in lessons:
         out.extend(lesson)
     graph = comparison(chunks, key)
@@ -278,16 +316,16 @@ def compose(title, key, chunks, answers):
     if distinctions:
         out.extend(distinctions[:2])
     out += ["[Inference] Explain each answer in your own words, then check the linked passage.",
-            "\n".join(spread(reviews, 4)) or "\n".join(
+            "\n".join(reviews) or "\n".join(
                 f"- How would you explain **{md(topic)}** in your own words? {link(key,t)}"
-                for t, topic in spread(chapters, 3))]
+                for t, topic in chapters)]
     return "\n\n".join(out) + "\n"
 
 
-def summary(title, key, captions):
+def summary(title, key, captions, progress=None):
     chunks = sections(captions)
-    selected = spread(chunks, 18)
-    notes = compose(title, key, selected, generate(selected))
-    if len(chunks) > len(selected):
-        notes = notes.replace("> [Unverified]", "> [Unverified] Long video sampled at 18 intervals.", 1)
-    return notes
+    if not chunks:
+        raise ValueError("No readable captions")
+    if progress:
+        progress(0, len(chunks))
+    return compose(title, key, chunks, generate(chunks, progress))

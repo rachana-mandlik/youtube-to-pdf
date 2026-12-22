@@ -1,4 +1,8 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
+from io import BytesIO
+from pypdf import PdfReader
 from functools import lru_cache
 from time import monotonic
 if __package__:
@@ -114,9 +118,22 @@ def print_pdf(html, markdown=False):
             page.evaluate((ROOT / "print.js").read_text(), html)
         else:
             page.set_content(html)
-        data = page.pdf(format="A4", margin=dict.fromkeys(["top","bottom","left","right"], "20mm"),
-                        display_header_footer=True, header_template="<span></span>",
-                        footer_template='<div style="font:10px Arial;width:100%;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>')
+        def export():
+            return page.pdf(format="A4", margin=dict.fromkeys(["top","bottom","left","right"], "20mm"),
+                            display_header_footer=True, header_template="<span></span>",
+                            footer_template='<div style="font:10px Arial;width:100%;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>')
+        data = export()
+        if markdown:
+            count = len(PdfReader(BytesIO(data)).pages)
+            for level in range(1, 9):
+                if count <= 200:
+                    break
+                page.evaluate((ROOT / "fit.js").read_text(),
+                              {"level": level, "budget": max(80, int(900 * 180 / count / max(1, level-3)))})
+                data = export()
+                count = len(PdfReader(BytesIO(data)).pages)
+            if not 3 <= count <= 200:
+                raise PageLimitError
         browser.close()
         return data
 
@@ -131,10 +148,41 @@ def cached_video(key, period):
     return fetch(key)
 
 
-@lru_cache(maxsize=8)
-def cached_notes(key, period):
-    title, captions = cached_video(key, period)
-    return summary(title, key, captions)
+class PageLimitError(Exception):
+    pass
+
+
+# Let mobile clients poll while the local model works through a long lecture.
+pool = ThreadPoolExecutor(max_workers=1)
+jobs_lock = Lock()
+jobs = {}
+
+
+def prepare(key):
+    title, captions = cached_video(key, int(monotonic() // 900))
+    def report(done, total):
+        with jobs_lock:
+            jobs[key]["progress"] = (done, total)
+    source = summary(title, key, captions, report)
+    with jobs_lock:
+        jobs[key]["finished"] = monotonic()
+    return title, source
+
+
+def get_job(key):
+    with jobs_lock:
+        now = monotonic()
+        for video, entry in list(jobs.items()):
+            if entry["future"].done() and now - entry["finished"] > 900:
+                del jobs[video]
+        if key not in jobs:
+            if len(jobs) >= 8:
+                completed = [k for k in jobs if jobs[k]["future"].done()]
+                if not completed:
+                    return None
+                del jobs[completed[0]]
+            jobs[key] = dict(progress=(0, 0), finished=now, future=pool.submit(prepare, key))
+        return jobs[key]
 
 
 @app.post("/markdown")
@@ -150,15 +198,28 @@ def pdf():
     if not key:
         return "Paste a valid YouTube video link.", 400
     try:
-        period = int(monotonic() // 900)
-        title, captions = cached_video(key, period)
         notes = request.path != "/pdf"
         markdown = request.path == "/markdown"
         if notes:
-            source = cached_notes(key, period)
+            job = get_job(key)
+            if job is None:
+                return "Several videos are being processed. Try again shortly.", 503
+            if request.json.get("poll") and not job["future"].done():
+                done, total = job["progress"]
+                return {"done": done, "total": total}, 202
+            try:
+                title, source = job["future"].result()
+            except Exception:
+                with jobs_lock:
+                    if jobs.get(key) is job:
+                        del jobs[key]
+                raise
             data = source.encode() if markdown else print_pdf(source, markdown=True)
         else:
+            title, captions = cached_video(key, int(monotonic() // 900))
             data = render(title, key, captions)
+    except PageLimitError:
+        return "Could not fit these notes within 3–200 pages. The full Markdown is available.", 422
     except EnglishUnavailable:
         return "YouTube has no English captions or English translation for this video.", 422
     except TranscriptsDisabled:

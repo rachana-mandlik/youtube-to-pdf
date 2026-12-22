@@ -38,6 +38,10 @@ swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v3
 
 Summary PDF renders the same GitHub-flavored Markdown available from Download Markdown source. The Markdown contains separate Mermaid fences. The two formats reuse generated notes within the same 15-minute cache window. Notes use English captions only. The app does not listen to audio or inspect video frames. Generated text, diagrams and automatically detected data comparisons can contain errors. Verify them against linked timestamps.
 
-The app samples 18 sections for very long videos. When the model is unavailable it labels the affected sections and uses caption excerpts. The first flowchart follows timestamped topics in order. A second diagram may illustrate a multistep mechanism. Charts require explicit changes in a measured quantity with consistent units. Incidental numbers and simple ranges stay in the prose.
+The app processes all available English captions in chronological order, including the final section. The overview flowchart highlights up to 12 milestones. Every section gets a timestamped entry in the detailed notes. The page shows progress during generation. Keep the Mac awake and the browser page open. Large videos can take many minutes.
 
-Run `.venv/bin/python -m unittest discover -s tools` for offline tests. The live browser test uses a public video and writes temporary downloads to .tmp.
+Study PDFs have 3–200 pages. The overview, concept explanations and review each start on a fresh page. For large documents the renderer first tightens spacing, then progressively reduces examples, diagrams, review questions and section length while retaining every topic heading. If these measures still cannot fit the document, the app offers the complete Markdown instead of silently cutting off the end. Markdown has no page limit. Transcript PDFs are unchanged.
+
+When the model is unavailable it labels the affected sections and uses caption excerpts. The first flowchart follows timestamped topics in order. A second diagram may illustrate a multistep mechanism. Charts require explicit changes in a measured quantity with consistent units. Incidental numbers and simple ranges stay in the prose.
+
+Run `.venv/bin/python tools/check_pages.py` to check the minimum and oversized documents with synthetic data. Run `.venv/bin/python -m unittest discover -s tools` for offline tests. The live browser test uses a public video and writes temporary downloads to .tmp.

@@ -80,9 +80,17 @@ if(location.hostname.endsWith('.github.io')){
  const buttons=form.querySelectorAll('button')
  buttons.forEach(b=>b.disabled=true)
  label.textContent=button.id==='markdown'?'Preparing Markdown…':'Creating PDF…'
- message.textContent=notes?'Preparing English study notes and visuals… This can take a minute.':'Fetching captions and formatting your transcript…'
+ message.textContent=notes?'Preparing notes for the full video… Long videos may take several minutes.':'Fetching captions and formatting your transcript…'
  try{
-  const result=await fetch(notes?'/'+button.id:'/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:form.querySelector('input').value})})
+  const body=JSON.stringify({url:form.querySelector('input').value,poll:notes})
+  let result
+  do{
+   result=await fetch(notes?'/'+button.id:'/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body})
+   if(result.status!==202) break
+   const {done,total}=await result.json()
+   message.textContent=total ? (done===total?'Formatting your study notes…':`Preparing notes · ${done} of ${total} sections complete. Keep this page open.`) : 'Loading the full transcript…'
+   await new Promise(resolve=>setTimeout(resolve,2500))
+  }while(true)
   if(!result.ok){
    message.textContent=result.status===413?'This link is too long.':await result.text()
    return

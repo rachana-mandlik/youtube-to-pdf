@@ -15,7 +15,7 @@ async source => {
     const section=document.createElement('section')
     heading.before(section)
     section.append(heading)
-    while(section.nextElementSibling?.matches('p,blockquote')) {
+    while(section.nextElementSibling?.matches('p,blockquote,ul')) {
       section.append(section.nextElementSibling)
     }
   }
@@ -24,6 +24,14 @@ async source => {
     if(caption?.tagName==='SECTION' && caption.lastElementChild?.textContent.includes('How the steps fit')){
       figure.prepend(caption.lastElementChild)
     }
+  }
+  const first=document.querySelector('figure')
+  const second=first?.nextElementSibling
+  if(second?.matches('figure')){
+    const timeline=document.createElement('div')
+    timeline.className='timeline'
+    first.before(timeline)
+    timeline.append(first,second)
   }
   await document.fonts.ready
 }

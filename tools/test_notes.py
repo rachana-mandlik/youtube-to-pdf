@@ -1,9 +1,27 @@
 import json
 import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
+from notes import summary, generate
 from notes import compose, comparison, decode, flow, label
 
 
 class NotesTests(unittest.TestCase):
+    def test_no_sampling(self):
+        captions = [SimpleNamespace(start=i*180, text=f"Chapter {i} explains the next step.") for i in range(51)]
+        with patch("notes.generate", return_value=[]) as model:
+            source = summary("Full lesson", "video", captions)
+        self.assertEqual(len(model.call_args.args[0]), 51)
+        for i in range(51):
+            self.assertIn(f"### {i+1}. Chapter {i} ", source)
+
+    def test_failed_batch_does_not_skip_later_chapters(self):
+        response = SimpleNamespace(stdout=json.dumps(json.dumps({"term":"Conclusion"})))
+        with patch("notes.MODEL") as model, patch("notes.subprocess.run", side_effect=[OSError(),response]):
+            model.is_file.return_value = True
+            results = generate([(i,"Details") for i in range(4)])
+        self.assertEqual(results, [{}, {}, {}, {"term":"Conclusion"}])
+
     def test_graph(self):
         graph = comparison([(0, "Participation rose from 12.5% to 25%.")], "video")
         self.assertIn("bar [12.5, 25]", graph)
