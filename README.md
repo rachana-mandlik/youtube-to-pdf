@@ -27,15 +27,17 @@ Open the printed URL in Safari. Keep the Mac awake. Anyone on the same subnet ca
 
 GitHub Pages can publish the /docs directory on main. The Pages site remembers the Mac address in browser storage and opens the local app. Python and Chromium run on the Mac. The address can change when Wi-Fi reconnects.
 
-## English study notes
+## Study notes and Markdown
 
-Use Summary PDF below Download PDF to generate a separate file with timestamped notes. The two buttons share a small in-memory caption cache (eight videos, refreshed at 15-minute boundaries).
-
-For on-device summaries and diagrams, enable Apple Intelligence on a compatible Mac with macOS 26+ and the Swift command line tools. Run this from the project root after setup or whenever .tmp is cleared or Notes.swift changes.
+Use Node.js 20+ and run `npm ci --ignore-scripts` in the project root for the local Markdown and Mermaid renderers. For on-device generation enable Apple Intelligence on a compatible Mac with macOS 26+ and Swift command line tools. Run the following after setup, changes to Notes.swift or clearing .tmp.
 
 ```sh
 mkdir -p .tmp
-swiftc -parse-as-library tools/Notes.swift -o .tmp/notes
+swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v2
 ```
 
-The Python server sends English captions to the local helper. Without it, or if generation fails, the PDF selects key excerpts. For very long videos (over 24 sections), it samples 24 sections across the video. Bar charts require an explicit percentage change such as “from 25% to 40%”. Generated notes and diagrams may contain errors. Use the linked timestamps to check the source.
+Summary PDF renders the same GitHub-flavored Markdown available from Download Markdown source. The Markdown contains separate Mermaid fences. The two formats reuse generated notes within the same 15-minute cache window. Notes use English captions only. The app does not listen to audio or inspect video frames. Generated text, diagrams and automatically detected data comparisons can contain errors. Verify them against linked timestamps.
+
+The app samples 18 sections for very long videos. When the model is unavailable it labels the affected sections and uses caption excerpts. When it cannot identify a process it labels a suggested review flow as an inference. Figures use caption values grouped by apparent units. Comparisons without numerical data may use a categorical diagram.
+
+Run `.venv/bin/python -m unittest discover -s tools` for offline tests. The live browser test uses a public video and writes temporary downloads to .tmp.

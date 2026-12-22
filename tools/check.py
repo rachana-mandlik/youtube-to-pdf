@@ -24,4 +24,10 @@ with sync_playwright() as pw:
     assert notes.suggested_filename.endswith(" - Summary.pdf")
     notes.save_as(".tmp/summary.pdf")
     assert notes.path().read_bytes().startswith(b"%PDF")
+    with page.expect_download(timeout=30000) as event:
+        page.click("#markdown")
+    event.value.save_as(".tmp/summary.md")
+    source = Path(".tmp/summary.md").read_text()
+    assert "## Executive Summary" in source and "flowchart TD" in source
+    assert "mindmap" in source and "xychart-beta" in source
     browser.close()

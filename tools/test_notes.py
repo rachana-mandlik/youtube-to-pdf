@@ -1,28 +1,33 @@
+import json
 import unittest
-from notes import chart, diagram, decode, excerpt
+from notes import compose, comparison, decode, flow, label
 
 
 class NotesTests(unittest.TestCase):
     def test_graph(self):
-        graph = chart("Participation rose from 12.5% to 25%.")
-        self.assertIn("width:12.5%", graph)
-        self.assertIn("width:25%", graph)
-        self.assertFalse(chart("There are 52 weeks and 12 months."))
-        self.assertFalse(chart("Growth went from 1% to 180%."))
+        graph = comparison([(0, "Participation rose from 12.5% to 25%.")], "video")
+        self.assertIn("bar [12.5, 25]", graph)
+        self.assertIn("| V2 |", graph)
+        self.assertIn("bar [1000, 500]", comparison([(0, "It cost $1,000 versus $500.")], "video"))
+        self.assertIn("flowchart LR", comparison([(1, "Fast versus slow.")], "video"))
 
     def test_diagram(self):
-        data = dict(labels=["A < B", "Review"], diagram="parts")
-        self.assertNotIn("→", diagram(data))
-        data["diagram"] = "process"
-        self.assertIn("→", diagram(data))
-        self.assertIn("&lt;", diagram(data))
-        self.assertFalse(diagram(dict(diagram="none")))
+        self.assertIn('P0["Step 1: Capital (CET1)"]', flow(["Step 1: Capital (CET1)", "end"]))
+        self.assertLessEqual(len(label("a b c d e f g h").split()), 6)
+        self.assertNotIn("]", label('x"] --> H'))
 
-    def test_fallback(self):
-        text = "A single short note."
-        self.assertEqual(decode("null", text), excerpt(text))
-        self.assertEqual(excerpt(text)["points"], [text])
+    def test_unavailable(self):
+        self.assertEqual(decode("null", "Test"), {})
+        self.assertEqual(decode(json.dumps(json.dumps({"idea":"It cost $47."})), "It cost $2."), {})
+        result = compose("Test", "video", [(0, "A single short note.")], [])
+        self.assertIn("[Unverified]", result)
+        self.assertIn("```mermaid\nflowchart TD", result)
+        self.assertIn("[Inference]", result)
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_structure(self):
+        parts = [(i*60, f"Topic {i} is an important scientific concept.") for i in range(7)]
+        result = compose("Test", "video", parts, [
+            dict(term=f"Topic {i}", definition=s, idea=s, step=s) for i, (_, s) in enumerate(parts)])
+        self.assertEqual(result.split("## Executive Summary")[1].split("## Core Concepts")[0].count("\n- "), 5)
+        self.assertIn("mindmap", result)
+        self.assertIn("06:00", result)

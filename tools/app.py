@@ -101,11 +101,19 @@ def render(title, key, captions):
     return print_pdf(html)
 
 
-def print_pdf(html):
+def print_pdf(html, markdown=False):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        page = browser.new_page(java_script_enabled=False)
-        page.set_content(html)
+        page = browser.new_page(java_script_enabled=markdown)
+        if markdown:
+            page.route("**/*", lambda route: route.abort())
+            page.set_content('<!doctype html><meta charset="utf-8"><title>Study notes</title>')
+            page.add_style_tag(path=ROOT / 'print.css')
+            for script in ('marked/lib/marked.umd.js', 'mermaid/dist/mermaid.min.js'):
+                page.add_script_tag(path=ROOT.parent / 'node_modules' / script)
+            page.evaluate((ROOT / "print.js").read_text(), html)
+        else:
+            page.set_content(html)
         data = page.pdf(format="A4", margin=dict.fromkeys(["top","bottom","left","right"], "20mm"),
                         display_header_footer=True, header_template="<span></span>",
                         footer_template='<div style="font:10px Arial;width:100%;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>')
@@ -123,6 +131,13 @@ def cached_video(key, period):
     return fetch(key)
 
 
+@lru_cache(maxsize=8)
+def cached_notes(key, period):
+    title, captions = cached_video(key, period)
+    return summary(title, key, captions)
+
+
+@app.post("/markdown")
 @app.post("/summary")
 @app.post("/pdf")
 def pdf():
@@ -135,9 +150,15 @@ def pdf():
     if not key:
         return "Paste a valid YouTube video link.", 400
     try:
-        title, captions = cached_video(key, int(monotonic() // 900))
-        notes = request.path == "/summary"
-        data = print_pdf(summary(title, key, captions)) if notes else render(title, key, captions)
+        period = int(monotonic() // 900)
+        title, captions = cached_video(key, period)
+        notes = request.path != "/pdf"
+        markdown = request.path == "/markdown"
+        if notes:
+            source = cached_notes(key, period)
+            data = source.encode() if markdown else print_pdf(source, markdown=True)
+        else:
+            data = render(title, key, captions)
     except EnglishUnavailable:
         return "YouTube has no English captions or English translation for this video.", 422
     except TranscriptsDisabled:
@@ -152,8 +173,8 @@ def pdf():
     if notes:
         name += " - Summary"
     from urllib.parse import quote
-    return Response(data, mimetype="application/pdf", headers={
-        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name + ".pdf"),
+    return Response(data, mimetype="text/markdown" if markdown else "application/pdf", headers={
+        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name + (".md" if markdown else ".pdf")),
         "Cache-Control": "no-store"})
 
 

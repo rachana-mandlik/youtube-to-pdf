@@ -6,7 +6,7 @@ from html import escape
 from pathlib import Path
 from threading import Lock
 
-MODEL = Path(__file__).resolve().parents[1] / ".tmp/notes"
+MODEL = Path(__file__).resolve().parents[1] / ".tmp/notes-v2"
 busy = Lock()
 
 
@@ -40,91 +40,232 @@ def excerpt(text):
     return {"heading": "Key excerpts", "points": sorted(best, key=choices.index)}
 
 
+def clean(value):
+    return " ".join(value.split()) if isinstance(value, str) else ""
+
+
+def md(value):
+    return re.sub(r'([\\`*_{}\[\]|~#])', r'\\\1', escape(clean(value), quote=False))
+
+
+def label(value):
+    text = re.sub(r'[^\w ():/.,$%+−–-]', ' ', clean(value))
+    return " ".join(text.strip(" .").split()[:6]) or "Review"
+
+
+def link(key, start):
+    return f"[{start//60:02}:{start%60:02}](https://youtu.be/{key}?t={start})"
+
+
+def numbers(text):
+    return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", "")))
+
+
 def decode(line, text):
     try:
-        raw = json.loads(line)
-        obj = json.loads(raw[raw.index("{"):raw.rindex("}")+1])
-        if (isinstance(obj["heading"], str) and 0 < len(obj["heading"]) <= 100
-                and isinstance(obj["points"], list) and 1 <= len(obj["points"]) <= 4
-                and all(isinstance(s, str) and 0 < len(s) <= 450 for s in obj["points"])):
-            return obj
-    except (ValueError, KeyError, TypeError, AttributeError):
-        pass
-    return excerpt(text)
+        obj = json.loads(json.loads(line))
+        if not isinstance(obj, dict):
+            return {}
+    except (ValueError, TypeError):
+        return {}
+    fields = {}
+    for field in ("term", "definition", "idea", "step", "review", "answer"):
+        value = clean(obj.get(field))
+        if value and len(value) < 450 and numbers(value) <= numbers(text):
+            fields[field] = value
+    steps = obj.get("process")
+    if isinstance(steps, list) and 2 <= len(steps) <= 4 and all(
+            clean(s) and len(s.split()) <= 7 and numbers(s) <= numbers(text) for s in steps):
+        fields["process"] = steps
+    return fields
 
 
-def chart(text):
-    # Compare only explicit percentage changes in a single sentence.
-    match = re.search(r'\bfrom (\d{1,3}(?:\.\d+)?)\s*(?:%|percent) to (\d{1,3}(?:\.\d+)?)\s*(?:%|percent)(?!age)', text, re.I)
-    if not match or max(map(float, match.groups())) > 100:
-        return ""
-    context = re.split(r'(?<=[.!?])\s+', text[:match.start()])[-1]
-    if not context.strip() or len(context) > 130:
-        return ""
-    bars = "".join(f'<div class="bar">{name}<aside><div style="width:{v}%"></div></aside><strong>{v}%</strong></div>'
-                   for name, v in zip(("From", "To"), match.groups()))
-    return f'<figure>{escape(context + match.group())}…{bars}</figure>'
-
-
-def diagram(obj):
-    labels = obj.get("labels")
-    kind = obj.get("diagram")
-    if (kind not in ("process", "parts") or not isinstance(labels, list)
-            or not 2 <= len(labels) <= 4 or not all(isinstance(s, str) and 0 < len(s) <= 65 for s in labels)):
-        return ""
-    if kind == "process" and "points" in obj:
-        # Avoid implying causality or order when the model merely lists terms.
-        prose = " ".join(obj["points"]).lower()
-        sequence = re.search(r"\b(first|then|next|finally|before|after|followed by|steps?)\b", prose)
-        layered = labels[0].lower() == "input layer" and labels[-1].lower() == "output layer"
-        cursor = 0
-        for label in labels:
-            pos = prose.find(label.lower(), cursor)
-            if pos < 0:
-                sequence = False
+def generate(chunks):
+    if not MODEL.is_file():
+        return []
+    answers = []
+    with busy:
+        for i in range(0, len(chunks), 6):
+            batch = chunks[i:i+6]
+            try:
+                result = subprocess.run([MODEL], input=json.dumps([s for _, s in batch]),
+                                        text=True, capture_output=True, timeout=160, check=True)
+                lines = result.stdout.splitlines()
+                if len(lines) != len(batch):
+                    return answers
+                answers.extend(decode(line, s) for line, (_, s) in zip(lines, batch))
+            except (OSError, subprocess.SubprocessError):
                 break
-            cursor = pos + len(label)
-        if not (layered or sequence):
-            kind = "parts"
-    nodes = [f'<span>{escape(s)}</span>' for s in labels]
-    join = '<strong>→</strong>' if kind == 'process' else ''
-    return f'<div class="{kind}">{join.join(nodes)}</div>'
+    return answers
+
+
+def fence(source):
+    return "```mermaid\n" + source + "\n```"
+
+
+def flow(labels):
+    nodes = [f'P{i}["{label(text)}"]' for i, text in enumerate(labels)]
+    return fence("flowchart TD\n    " + " --> ".join(nodes))
+
+
+def mindmap(terms):
+    return fence('mindmap\n  root["Core concepts"]\n' + "\n".join(
+        f'    C{i}["{label(term)}"]' for i, term in enumerate(terms[:6])))
+
+
+NUMBER = r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?'
+MEASURE = re.compile(rf'(?<![\w.\-])(?P<currency>[$€£])?(?P<num>{NUMBER})\s*(?P<unit>%|[a-zA-Z]{{1,22}}\b)?')
+SKIP = set("a an and or to in for with from of the as is was are by on it that at which has this be so but well if then out specific different each times between only you we i".split())
+
+
+def contrast(chunks, key):
+    # A categorical comparison needs no invented numerical scale.
+    for t, text in chunks:
+        match = re.search(r"([^.!?]{4,110})\s+(whereas|versus|vs\.?|while|rather than)\s+([^.!?]{3,110})(?=[.!?]|$)", text, re.I)
+        if match:
+            a, relation, b = map(clean, match.groups())
+            return (f"### Comparison · {link(key, t)}\n\n| Caption A | Relationship | Caption B |\n"
+                    f"| --- | --- | --- |\n| {md(a)} | {md(relation)} | {md(b)} |\n\n" +
+                    fence(f'flowchart LR\n    A0["{label(a)}"] ---|{label(relation)}| B0["{label(b)}"]'))
+    return ""
+
+
+def comparison(chunks, key):
+    groups = {}
+    for start, text in chunks:
+        change = re.search(rf"\bfrom ({NUMBER}) to ({NUMBER})(?![\d.]*\d)(?:\s*(%|[a-zA-Z]+))?", text, re.I)
+        if change:
+            unit = (change[3] or "value").lower()
+            if unit in SKIP:
+                unit = "value"
+            for idx, name in [(1, "From"), (2, "To")]:
+                groups.setdefault(unit, {}).setdefault(change[idx].replace(",", ""), (name + " — " + change[0], start))
+        for match in MEASURE.finditer(text):
+            unit = match['currency'] or (match['unit'] or '').lower()
+            if unit in SKIP or not unit or (match.start() and text[match.start()-1] in "−–"):
+                continue
+            if unit == 'percent':
+                unit = '%'
+            value = match['num'].replace(',', '')
+            if len(value) > 12:
+                continue
+            left = text[:match.start()].split()[-5:]
+            right = text[match.end():].split()[:4]
+            context = re.sub(r" +([,.;])", r"\1", " ".join(left + [match.group().strip()] + right))
+            groups.setdefault(unit, {}).setdefault(value, (context, start))
+    if not groups:
+        return contrast(chunks, key)
+    if all(len(values) == 1 for values in groups.values()):
+        qualitative = contrast(chunks, key)
+        if qualitative:
+            return qualitative
+    unit, rows = max(groups.items(), key=lambda item: len(item[1]))
+    rows = list(rows.items())[:6]
+    table = [f"### Figures in context ({md(unit)})", "", "| ID | Caption excerpt | Value | Source |", "| --- | --- | ---: | --- |"]
+    for i, (n, (context, t)) in enumerate(rows, 1):
+        table.append(f"| V{i} | …{md(context)}… | {n} | {link(key, t)} |")
+    values = ", ".join(n for n, _ in rows)
+    ids = ", ".join(f"V{i+1}" for i in range(len(rows)))
+    spec = f'xychart-beta\n    title "{label(unit)}"\n    x-axis [{ids}]\n    bar [{values}]'
+    return "\n".join(table) + "\n\n" + fence(spec)
+
+
+def spread(items, n):
+    if len(items) <= n:
+        return items
+    return [items[round(i*(len(items)-1)/(n-1))] for i in range(n)]
+
+
+def evidence(text, claim):
+    def keywords(s):
+        return set(re.findall(r"[a-z]{4,}|[0-9]+", s.lower())) - {
+            "about", "what", "from", "which", "with", "this", "that", "there", "have", "they", "into", "each"}
+    terms = keywords(claim)
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", text) if 5 <= len(s.split()) <= 45]
+    if not terms or not sentences:
+        return ""
+    def score(s):
+        return len(terms & keywords(s)) / (len(keywords(s)) + len(terms))
+    best = max(sentences, key=score)
+    return best if len(terms & keywords(best)) >= 2 else ""
+
+
+def grounded(value, text):
+    if value in text:
+        return md(value)
+    if "[Unverified]" in value:
+        return "[Unverified] " + md(value.replace("[Unverified]", ""))
+    return ("[Inference] " if not evidence(text, value) else "") + md(value)
+
+
+def compose(title, key, chunks, answers):
+    out = ["# " + md(title), f"[Watch video](https://youtu.be/{key}) · English study notes · Approximate timestamps",
+           "> [Unverified] Based on captions only. Audio clarity and information shown only on screen could not be checked."]
+    sources = {link(key, t): text for t, text in chunks}
+    concepts, ideas, steps, reviews, processes = {}, [], [], [], []
+    for i, (start, text) in enumerate(chunks):
+        obj = answers[i] if i < len(answers) else {}
+        source = link(key, start)
+        if re.search(r'\b(inaudible|unintelligible|unclear audio)\b|\[\s*__+\s*\]', text, re.I):
+            out.append(f"> [Unverified] Caption gap near {source}.")
+        if not obj:
+            out.append(f"> [Unverified] Only caption excerpts available near {source}.")
+        term = obj.get("term")
+        if term and obj.get("definition"):
+            concept_key = term.casefold().removesuffix(" function")
+            if concept_key not in concepts or len(obj["definition"]) < len(concepts[concept_key][1]):
+                concepts[concept_key] = (term, obj["definition"], source)
+        quotes = excerpt(text)["points"]
+        ideas.append((obj.get("idea", quotes[0]), source))
+        steps.append(f"{i+1}. {source} {grounded(obj.get('step', quotes[-1]), text)}")
+        if obj.get('review') and obj.get('answer'):
+            quote = evidence(text, obj['answer'])
+            if quote:
+                question = obj['review'].split("?")[0].strip() + "?"
+                reviews.append(f"- [Inference] **{md(question)}** {md(obj['answer'])} {source}\n"
+                               f"  - Caption check — “{md(quote)}”")
+        if obj.get('process'):
+            processes.append((obj['process'], source))
+    bullets = spread(ideas, 5)
+    for obj, (t, _) in zip(answers, chunks):
+        for field in ("step", "definition", "answer"):
+            if len(bullets) < 3 and obj.get(field):
+                bullets.append((obj[field], link(key, t)))
+    if len(bullets) < 3:
+        bullets += [(s, link(key, t)) for t, text in chunks for s in excerpt(text)['points'] if s not in [b[0] for b in bullets]][:3-len(bullets)]
+    if len(bullets) < 3:
+        out.append("> [Unverified] Too little caption text for three distinct takeaways.")
+    out += ["## Executive Summary", "\n".join(f"- {grounded(s, sources[ref])} {ref}" for s, ref in bullets)]
+    out.append("## Core Concepts & Definitions")
+    terms = list(concepts.values())
+    out.append("\n".join(f"- **{md(t)}** — {grounded(d, sources[ref])} {ref}" for t, d, ref in terms) or
+               "[Unverified] No reliable definitions could be extracted.")
+    out += ["## Step-by-Step Breakdown", "\n".join(steps), "## Visuals"]
+    if processes:
+        labels, source = max(processes, key=lambda x: len(x[0]))
+        out += [f"### Process map · {source}", "[Inference] Sequence reconstructed from the captions.", flow(labels)]
+    else:
+        out += ["### Review process", "[Inference] Suggested study sequence. No verified process was extracted.",
+                flow(["Read the key ideas", "Check the source", "Answer review questions"])]
+    if terms:
+        out += ["### Concept map", "[Inference] Topics grouped for recall.", mindmap([t for t, _, _ in terms])]
+    graph = comparison(chunks, key)
+    if graph:
+        out.append(graph)
+    pitfall = "[Inference] **Pitfall to avoid** — "
+    if len(terms) >= 2:
+        pitfall += f"Do not confuse **{md(terms[0][0])}** with **{md(terms[1][0])}**. Explain the role of each before checking the definitions."
+    else:
+        pitfall += "Check the source before treating a specific example as a general rule."
+    out += ["## Common Pitfalls & Exam/Review Takeaways", pitfall, "### Recall check",
+            "\n".join(spread(reviews, 4)) or "- Revisit the linked captions and explain each step in your own words."]
+    return "\n\n".join(out) + "\n"
 
 
 def summary(title, key, captions):
     chunks = sections(captions)
-    lines = []
-    if MODEL.is_file() and len(chunks) <= 24:
-        try:
-            with busy:
-                result = subprocess.run([MODEL], input=json.dumps([s for _, s in chunks]),
-                                        text=True, capture_output=True, timeout=120, check=True)
-            lines = result.stdout.splitlines()
-        except (OSError, subprocess.SubprocessError):
-            pass
-    content = ""
-    if len(chunks) > 24:
-        chunks = [chunks[round(i*(len(chunks)-1)/23)] for i in range(24)]
-    for i, (start, text) in enumerate(chunks):
-        obj = decode(lines[i], text) if len(lines) == len(chunks) else excerpt(text)
-        points = "".join(f"<li>{escape(s)}</li>" for s in obj["points"])
-        content += f"""<section><a href="https://youtu.be/{key}?t={start}">{start//60:02}:{start%60:02}</a>
-        <h2>{escape(obj['heading'])}</h2><ul>{points}</ul>{chart(text) or diagram(obj)}</section>"""
-    return """<!doctype html><meta charset=utf-8><style>
-    body{font:11pt/1.37 Arial;color:#19283b;overflow-wrap:anywhere;-webkit-print-color-adjust:exact}
-    header{font:bold 10pt Arial;letter-spacing:2px;color:#0b706a}
-    h1{font: bold 23pt/1.15 Arial;margin:10px 0}
-    p{color:#536579;font-size:10pt;margin:5px 0 22px}
-    section{break-inside:avoid;border-top:1px solid #ccd7e4;padding:12px 0 14px}
-    h2{font-size:15pt;margin:0 62px 8px 0}
-    a,strong,li::marker{font-weight:bold;color:#0b706a}
-    a{float:right}ul{padding-left:20px;margin:6px 0}li{margin:5px 0}
-    .process,.parts,.bar{display:flex;align-items:center;gap:8px;margin-top:14px}
-    span{flex:1;background:#e3f4f1;text-align:center;padding:10px 5px;border-radius:6px;font:bold 10pt/1.4 Arial}
-    .parts{border-top:2px solid #858ac1;align-items:stretch}
-    .parts span{background:#eeeffb;border-top:4px solid #858ac1;border-radius:0 0 6px 6px}
-    figure{background:#f2f6fa;padding:14px;margin:12px 0 0;font-size:10pt}
-    aside{flex:1;background:#d7e3ed}aside div{background:#0b827b;height:12px}
-    .bar strong{width:60px}.bar{display:grid;grid-template-columns:42px 1fr 60px}
-    </style>""" + f"""<title>{escape(title)} — Summary</title><header>STUDY NOTES</header>
-    <h1 dir="auto">{escape(title)}</h1><p>Automatically prepared from English captions. Select a timestamp to check the source.</p>{content}"""
+    selected = spread(chunks, 18)
+    notes = compose(title, key, selected, generate(selected))
+    if len(chunks) > len(selected):
+        notes = notes.replace("> [Unverified]", "> [Unverified] Long video sampled at 18 intervals.", 1)
+    return notes
