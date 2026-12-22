@@ -42,6 +42,13 @@ a{color:#aa302c}
 #chooseSound{font-size:14px}
 #open{margin-top:12px}
 #address{padding:0 14px}
+#activity,#ready{margin-top:16px;background:#f7f7f5;border-radius:12px;padding:14px}
+#activity p,#ready p{margin:0 0 8px;overflow-wrap:anywhere}
+progress{width:100%;accent-color:#ba352d}
+#activity button{font-size:14px;min-height:36px;margin-top:8px}
+#ready a{display:block;text-align:center;padding:11px 6px;font-weight:600;overflow-wrap:anywhere}
+#viewPdf{background:#176456;color:white;border-radius:10px;text-decoration:none}
+#resume{margin-top:10px}
 </style>
 <main>
 <header>
@@ -89,6 +96,16 @@ a{color:#aa302c}
 <button id="markdown"><span>Download Markdown source</span></button>
 </div>
 <p id="status" role="status"></p>
+<div id="activity" hidden>
+<p id="elapsed"></p><progress id="progress" aria-label="Summary progress"></progress>
+<button id="pause" type="button">Pause checking</button>
+</div>
+<button type="button" id="resume" hidden>Resume Summary PDF</button>
+<div id="ready" hidden>
+<p id="readyTitle"></p>
+<a id="viewPdf" target="_blank" rel="noopener noreferrer">Open Summary PDF</a>
+<a id="savePdf" download>Download a copy</a>
+</div>
 </form>
 </main>
 <script>
@@ -98,10 +115,11 @@ const pages=location.hostname.endsWith('.github.io'), recorderOnly=pages && loca
 const files={},handles={}
 let mode='youtube', recorder, timer, busy=false, recording=false
 function lock(){
- for(const button of form.querySelectorAll('button'))button.disabled=busy || (recording && button.id!=='record')
+ for(const button of form.querySelectorAll('button'))button.disabled=button.id!=='pause' && (busy || (recording && button.id!=='record'))
  $('url').disabled=mode!=='youtube'||busy
 }
 function selectTab(name){
+ $('ready').hidden=true
  mode=name
  for(const tab of tabs){
   const active=tab.dataset.tab===mode
@@ -145,6 +163,7 @@ if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder){
  }
 }
 function selectFile(kind,file){
+ $('ready').hidden=true
  if(!file)return
  statusBox.textContent=''
  if(!file.size){statusBox.textContent='The file is empty. Please try again.';return}
@@ -284,41 +303,112 @@ async function sendInput(file){
   xhr.send(payload)
  })
 }
-form.onsubmit=async event=>{
+const pendingKey='study.pending.v1'
+let pending=null, paused=false
+try{pending=JSON.parse(sessionStorage.getItem(pendingKey))}catch{}
+function remember(value){
+ pending=value
+ try{
+  if(value)sessionStorage.setItem(pendingKey,JSON.stringify(value))
+  else sessionStorage.removeItem(pendingKey)
+ }catch{}
+ $('resume').hidden=!pending||busy
+}
+$('resume').hidden=!pending
+$('pause').onclick=()=>{paused=true;$('pause').textContent='Pausing…'}
+$('resume').onclick=()=>run($('summary'),pending)
+$('url').oninput=()=>{$('ready').hidden=true}
+form.onsubmit=event=>{
  event.preventDefault()
+ run(event.submitter||$('download'))
+}
+async function run(button,resuming=null){
  if(recording||busy||recorderOnly)return
- const button=event.submitter||$('download'),notes=button.id!=='download'
- const file=files[mode]
- if(mode!=='youtube'&&!file){
+ const isSummary=button.id==='summary',notes=button.id!=='download'
+ const file=resuming?null:files[mode]
+ if(!resuming&&mode!=='youtube'&&!file){
   statusBox.textContent=mode==='audio'?'Record audio or choose a saved file first.':'Choose a PDF first.'
   return
  }
- if(mode==='document'&&!notes){save(file,file.name);statusBox.textContent='Original PDF downloaded.';return}
+ if(!resuming&&mode==='document'&&!notes){save(file,file.name);statusBox.textContent='Original PDF downloaded.';return}
  const label=button.querySelector('span'), original=label.textContent
- busy=true;lock()
+ busy=true;paused=false;lock()
+ $('ready').hidden=true
+ $('resume').hidden=true
+ $('pause').textContent='Pause checking'
  label.textContent=button.id==='markdown'?'Preparing Markdown…':'Creating PDF…'
- statusBox.textContent=file?'Preparing input…':'Loading English captions…'
+ statusBox.textContent=resuming?'Checking your summary…':file?'Preparing input…':'Loading English captions…'
+ let clock
  try{
   if(file&&!handles[mode])handles[mode]=await sendInput(file)
-  if(file)statusBox.textContent='Your Mac received the input. Preparing the download…'
-  const body=JSON.stringify(file?{source:handles[mode],poll:true}:{url:$('url').value,poll:notes})
-  let result
-  do{
-   result=await bounded(fetch(notes?'/'+button.id:'/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body}),90000,'The Mac did not respond. Check Wi-Fi and try the same button again.')
+  const payload=resuming||(file?{source:handles[mode]}:{url:$('url').value})
+  const body=JSON.stringify({...payload,poll:notes,readyLink:isSummary})
+  if(isSummary){
+   remember(payload)
+   $('activity').hidden=false
+   $('progress').removeAttribute('value')
+   const started=Date.now()
+   const tick=()=>{
+    const sec=Math.floor((Date.now()-started)/1000)
+    $('elapsed').textContent='Checking for '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+' · Keep your Mac awake'
+   }
+   tick();clock=setInterval(tick,1000)
+  }
+  let result, previous='', changed=Date.now(), failures=0
+  while(true){
+   if(paused)throw new Notice('Checking paused. Tap Resume Summary PDF to reconnect to the Mac.')
+   try{
+    result=await bounded(fetch(notes?'/'+button.id:'/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body,cache:'no-store'}),isSummary?18000:90000,'The Mac did not respond. Check Wi-Fi and retry.')
+    failures=0
+   }catch(error){
+    if(!isSummary||++failures>2)throw error
+    statusBox.textContent='Reconnecting to your Mac…'
+    await new Promise(resolve=>setTimeout(resolve,2000))
+    continue
+   }
    if(result.status!==202)break
-   const {done,total,processing}=await result.json()
-   statusBox.textContent=processing?(mode==='audio'?'Transcribing audio on your Mac…':'Reading document…'):total?(done===total?'Formatting your study notes…':`Preparing notes · ${done} of ${total} sections complete. Keep this page open.`):'Preparing your study notes…'
-   await new Promise(resolve=>setTimeout(resolve,2000))
-  }while(true)
+   const info=await bounded(result.json(),10000,'Status timed out. Resume to check again.')
+   const {phase,done,total,processing}=info
+   const state=JSON.stringify(info)
+   if(previous!==state){previous=state;changed=Date.now()}
+   if(Date.now()-changed>180000)throw new Notice('No new progress for three minutes. Resume to check the job or verify the Mac is awake.')
+   if(total){$('progress').max=total;$('progress').value=done}
+   else $('progress').removeAttribute('value')
+   statusBox.textContent=processing?(payload.source?.startsWith('audio:')?'Transcribing audio on your Mac…':'Reading document…'):
+    phase==='queued'?'Waiting for the previous lesson to finish…':
+    phase==='source'?'Fetching the video title, chapters and captions…':
+    phase==='rendering'?'Rendering diagrams and checking PDF pages…':
+    total?(done===total?'Finishing the overview…':`Writing section ${done+1} of ${total}…`):'Preparing your study notes…'
+   await new Promise(resolve=>setTimeout(resolve,1500))
+  }
   if(!result.ok){
-   if(file)delete handles[mode]
+   if(result.status===422||result.status===400){
+    if(payload.source===handles[mode])delete handles[mode]
+    if(isSummary)remember(null)
+   }
    statusBox.textContent=result.status===413?'This input is too large.':await result.text()
+   return
+  }
+  if(isSummary && result.headers.get('Content-Type')?.includes('application/json')){
+   const {ready,title}=await result.json()
+   $('readyTitle').textContent=title
+   $('viewPdf').href=ready+'?view=1'
+   $('savePdf').href=ready
+   $('ready').hidden=false
+   statusBox.textContent='Summary ready. Open or save it below.'
+   remember(null)
+   if(navigator.maxTouchPoints===0)$('savePdf').click()
+   else $('ready').scrollIntoView({block:'nearest'})
    return
   }
   save(await bounded(result.blob(),120000,'The download timed out. Check Wi-Fi and retry.'),decodeURIComponent(result.headers.get('Content-Disposition').split("''")[1]))
   statusBox.textContent='Your file is ready. Check your downloads.'
  }catch(error){statusBox.textContent=error instanceof Notice?error.message:'Connection failed. Check that the Mac app is running.'}
- finally{busy=false;lock();label.textContent=original}
+ finally{
+  clearInterval(clock);$('activity').hidden=true
+  busy=false;lock();label.textContent=original
+  $('resume').hidden=!pending
+ }
 }
 </script>
 </html>

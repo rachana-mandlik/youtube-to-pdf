@@ -10,7 +10,7 @@ Study Notes helps learners turn long-form material into explanations they can re
 | --- | --- |
 | English transcripts | Uses available YouTube English captions or translations. Whisper processes audio on the Mac. |
 | PDF study | The browser extracts text by page. Only the filename and extracted text travel to the Mac through the current UI. |
-| Coverage | All readable sections are processed in order. The overview highlights up to 12 milestones. |
+| Coverage | The app uses creator chapters where available and processes readable sections in order. Promotional segments may be listed separately. The overview highlights up to 12 milestones. |
 | Explanation | Notes combine key concepts, mechanisms, examples, supporting excerpts and recall questions when supported by the source. |
 | Visuals | A chronological flowchart shows the lesson. Additional process diagrams and quantitative charts are conditional. |
 | Downloads | Transcript PDF, Summary PDF and editable GitHub-flavored Markdown. Summary PDF is limited to 3–200 pages. |
@@ -34,7 +34,7 @@ The app has no hosted processing backend. The Mac must be running for summarisat
 
 ## Verification and limits
 
-The offline suite has 11 tests. Previous browser checks exercised YouTube downloads, synthetic microphone input, imported PDFs and large-document pagination. A WebKit iPhone simulation recovered after an interrupted text upload and downloaded a three-page summary. Physical iPhone behavior with the originally reported file remains unconfirmed.
+The offline suite has 12 tests. Previous browser checks exercised YouTube downloads, synthetic microphone input, imported PDFs and large-document pagination. A WebKit iPhone simulation recovered after an interrupted text upload and downloaded a three-page summary. Physical iPhone behavior with the originally reported file remains unconfirmed.
 
 Generated statements are subject to transcription, translation and model errors. PDF figures and scanned pages are not interpreted. The summary describes the available text and can omit details. Markdown preserves more detail when a study PDF must be condensed.
 

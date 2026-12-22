@@ -11,7 +11,7 @@ Run commands from the repository root. Start the server you need in a dedicated 
 | Mac loopback | `.venv/bin/python tools/app.py` |
 | Trusted Wi-Fi | `.venv/bin/python tools/lan.py "$(ipconfig getifaddr en0)/$(ipconfig getoption en0 subnet_mask)"` |
 | Check listeners | `lsof -nP -iTCP:5055 -sTCP:LISTEN` |
-| Rebuild the notes helper | `mkdir -p .tmp && swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v3` |
+| Rebuild the notes helper | `mkdir -p .tmp && swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v4` |
 | Restore the speech model | `.venv/bin/python tools/setup_audio.py` |
 
 Stop a server with Control-C in its own terminal. Restart it after Python changes. Reload the browser after UI changes. A restart loses in-memory jobs and import handles, so finish active downloads first.
@@ -25,6 +25,8 @@ Stop a server with Control-C in its own terminal. Restart it after Python change
 | [tools/lan.py](tools/lan.py) | Waitress server bound to the selected private address with a subnet check |
 | [tools/inputs.py](tools/inputs.py) | Page text splitting, PDF fallback, Whisper transcription and temporary input handles |
 | [tools/setup_audio.py](tools/setup_audio.py) | Downloads model assets into `.venv/whisper-base` |
+| [tools/chapters.py](tools/chapters.py) | Parse video description timestamps or chapter metadata and preserve caption order |
+| [tools/teacher.py](tools/teacher.py) | Local MLX generation with the lesson outline in batches of up to nine sections. See [model setup](README.md#set-up-the-mac). |
 | [tools/Notes.swift](tools/Notes.swift) | Apple Foundation Models instructions and structured generation |
 | [tools/notes.py](tools/notes.py) | Section boundaries, evidence checks, fallback excerpts, diagrams and Markdown |
 | [tools/print.js](tools/print.js), [tools/print.css](tools/print.css), [tools/fit.js](tools/fit.js) | Render diagrams, paginate and condense large study PDFs |
@@ -33,7 +35,7 @@ Stop a server with Control-C in its own terminal. Restart it after Python change
 
 1. YouTube requests provide a URL. For PDFs the browser loads PDF.js from `/reader/` and posts JSON containing `name` and `pages` to `/import/text`. Audio posts multipart field `file` to `/import/audio`. Imports require `X-Study-Upload: 1`. The legacy `/import/pdf` route still accepts a binary file.
 2. An import returns a temporary `source` identifier. The browser sends the identifier or URL with `poll: true` to `/pdf`, `/summary` or `/markdown`. For imported PDFs the Transcript PDF button saves the original on the device.
-3. HTTP 202 indicates ongoing processing. The browser polls roughly every two seconds. A completed request returns a file and a download name. A failed request should display a useful message and re-enable the buttons.
+3. HTTP 202 indicates ongoing processing. The browser polls roughly every two seconds. The Summary PDF UI requests a temporary result link with `readyLink`. Once rendered, the client can preview or save via `/ready/<token>`. Treat this link as private. Direct file requests still work. A failed request should display a useful message and re-enable the buttons.
 4. A single import worker and a single notes worker run per server. There are up to 12 import handles and eight notes jobs. Import handles expire about an hour after processing. Completed jobs become eligible for removal after 15 minutes. Capacity pressure can evict completed items sooner. These intervals are cache behavior, not a deletion guarantee.
 
 ## iPhone checklist
@@ -67,6 +69,8 @@ For the Wi-Fi regression, start the Wi-Fi server and run the following in a seco
 PLAYWRIGHT_BROWSERS_PATH=.venv/browsers .venv/bin/playwright install webkit
 .venv/bin/python tools/check_mobile.py "http://$(ipconfig getifaddr en0):5055/"
 ```
+
+For the YouTube mobile flow run `.venv/bin/python tools/check_video_mobile.py "$SERVER_URL" "$VIDEO_URL"` with the Wi-Fi server URL and a public video URL. This test pauses polling, reloads the same tab, resumes and verifies the PDF.
 
 ## Release and recovery
 

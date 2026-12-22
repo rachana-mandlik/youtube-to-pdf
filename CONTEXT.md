@@ -17,9 +17,11 @@ Read the [project summary](SUMMARY.md) for user-facing scope, the [handover](HAN
 
 ## Why the mobile path matters
 
-The last reported issue was an iPhone stuck at “Sending file to your Mac…” during PDF import. The original cause on that phone was never confirmed. The current UI reads PDF text locally with PDF.js, sends text and filename to the Mac, and reports stages and timeouts. Avoid silently falling back to a binary PDF upload. The browser still needs the Mac for AI generation and rendering.
+An earlier issue was an iPhone stuck at “Sending file to your Mac…” during PDF import. The original cause on that phone was never confirmed. The current UI reads PDF text locally with PDF.js, sends text and filename to the Mac, and reports stages and timeouts. Avoid silently falling back to a binary PDF upload. The browser still needs the Mac for AI generation and rendering.
 
 An interrupted-upload WebKit test passed on a synthetic PDF. The next useful evidence is a physical-device test with a representative file. Do not infer success on real iOS from the emulator alone.
+
+The YouTube workflow now uses chapter markers when available. It groups up to nine sections per local MLX pass and uses Swift as a fallback. The PDF renders in a separate worker. The phone polls for a temporary result link and can resume in the same tab. Server restarts clear pending jobs.
 
 ## Working conventions
 

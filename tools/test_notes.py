@@ -1,4 +1,7 @@
 import json
+from pathlib import Path
+from chapters import VideoCaptions, chapter_marks
+from notes import lesson_sections, reconcile_names
 import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
@@ -15,12 +18,20 @@ class NotesTests(unittest.TestCase):
         for i in range(51):
             self.assertIn(f"### {i+1}. Chapter {i} ", source)
 
-    def test_failed_batch_does_not_skip_later_chapters(self):
+    def test_failed_section_does_not_skip_later_chapters(self):
         response = SimpleNamespace(stdout=json.dumps(json.dumps({"term":"Conclusion"})))
-        with patch("notes.MODEL") as model, patch("notes.subprocess.run", side_effect=[OSError(),response]):
+        with patch("notes.TEACHER", Path(".tmp/absent")), patch("notes.MODEL") as model, patch("notes.subprocess.run", side_effect=[OSError(),OSError(),OSError(),response]):
             model.is_file.return_value = True
             results = generate([(i,"Details") for i in range(4)])
         self.assertEqual(results, [{}, {}, {}, {"term":"Conclusion"}])
+
+    def test_creator_titles_and_boundaries(self):
+        marks = chapter_marks(json.dumps({"shortDescription": "00:00 Intro\n01:10 Phase 1: Capture (Wispr)\n02:25 Phase 2: Review"}))
+        caps = VideoCaptions([SimpleNamespace(start=t,text=str(t)) for t in (2,69,70,145)], marks)
+        parts, titles = lesson_sections(caps)
+        self.assertEqual(parts, [(0, "2 69"), (70, "70"), (145, "145")])
+        self.assertEqual(titles[1], "Phase 1: Capture (Wispr)")
+        self.assertEqual(reconcile_names([{"idea":"Use Whisper"}],titles)[0]["idea"], "Use Wispr")
 
     def test_graph(self):
         graph = comparison([(0, "Participation rose from 12.5% to 25%.")], "video")

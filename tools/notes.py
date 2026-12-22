@@ -4,9 +4,15 @@ import subprocess
 from collections import Counter
 from html import escape
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Timer
+if __package__:
+    from .chapters import partition
+else:
+    from chapters import partition
 
-MODEL = Path(__file__).resolve().parents[1] / ".tmp/notes-v3"
+TEACHER = Path(__file__).resolve().parents[1] / ".venv/teacher"
+
+MODEL = Path(__file__).resolve().parents[1] / ".tmp/notes-v4"
 busy = Lock()
 
 
@@ -54,11 +60,16 @@ def md(value):
 
 
 def label(value):
+    value = re.sub(r"\s*\([^)]*\)\s*$", "", value) if len(value.split())>7 else value
+    value = value.replace(" & ", " and ")
     text = re.sub(r'[^\w ():/.,$%+−–-]', ' ', clean(value))
     words = text.strip(" .").split()[:7]
     while words and words[-1].lower() in {"in", "for", "to", "of", "a", "and", "per", "the", "with"}:
         words.pop()
-    return " ".join(words) or "Review"
+    result = " ".join(words)
+    if result.count("(")>result.count(")"):
+        result = result.split("(")[0].strip()
+    return result or "Review"
 
 
 def link(key, start):
@@ -75,7 +86,9 @@ def numbers(text):
 
 def supported(sentence, text):
     # Check universal claims and quantities against a nearby source passage.
-    terms = re.findall(r"\b(?:each|every|all|single|only|always|never)\s+(?:one\s+)?([a-z]+)", sentence.lower())
+    if re.search(r"\b(universal truth|guarantees?|ensures?|always works)\b", sentence, re.I) and not re.search(r"\b(universal truth|guarantees?|ensures?|always works)\b",text,re.I):
+        return False
+    terms = re.findall(r"\b(?:each|every|all|single|always|never)\s+(?:one\s+)?([a-z]+)", sentence.lower())
     passages = re.split(r"(?<=[.!?])\s+", text.lower())
     for term in terms:
         if len(term) < 4:
@@ -85,6 +98,8 @@ def supported(sentence, text):
             related = [p for p in related if re.search(r"\b(?:each|every|has)\b", p)]
         if not related:
             return False
+        if not re.search(r"\b(?:has|have)\b",sentence.lower()):
+            continue
         objects = set(re.findall(r"\b[a-z]{4,}\b", sentence.lower())) - {
             term, "each", "every", "with", "that", "this", "from", "only", "single", "have"}
         matched = sum(any(word.rstrip("s") in p for p in related) for word in objects)
@@ -118,25 +133,98 @@ def decode(line, text):
     return fields
 
 
-def generate(chunks, progress=None):
-    if not MODEL.is_file():
-        return []
-    answers = []
+def generate(chunks, progress=None, title="", headings=None):
+    """Use whole-lesson context on MLX, with a bounded per-section fallback."""
+    headings = headings or [""] * len(chunks)
+    answers = [{} for _ in chunks]
+    outline = [headings[i] for i in spread(list(range(len(headings))), 24) if headings[i]]
     with busy:
-        for i in range(0, len(chunks), 3):
-            batch = chunks[i:i+3]
-            try:
-                result = subprocess.run([MODEL], input=json.dumps([s for _, s in batch]),
-                                        text=True, capture_output=True, timeout=240, check=True)
-                lines = result.stdout.splitlines()
-            except (OSError, subprocess.SubprocessError):
-                lines = []
-            if len(lines) != len(batch):
-                lines = ["null"] * len(batch)
-            answers.extend(decode(line, s) for line, (_, s) in zip(lines, batch))
-            if progress:
-                progress(len(answers), len(chunks))
+        for start in range(0, len(chunks), 9):
+            batch = chunks[start:start+9]
+            if (TEACHER / "model/model.safetensors").is_file() and (TEACHER / "bin/python").is_file():
+                payload = dict(title=title, outline=outline, sections=[
+                    dict(chapter=headings[start+i], passage=text, index=i+1)
+                    for i, (_, text) in enumerate(batch)])
+                try:
+                    with subprocess.Popen([TEACHER / "bin/python", Path(__file__).with_name("teacher.py")],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            text=True) as proc:
+                        watchdog = Timer(90+len(batch)*45, proc.kill)
+                        watchdog.daemon = True
+                        watchdog.start()
+                        try:
+                            proc.stdin.write(json.dumps(payload))
+                            proc.stdin.close()
+                            for line in proc.stdout:
+                                try:
+                                    item = json.loads(line.strip().rstrip(","))
+                                except ValueError:
+                                    continue
+                                if not isinstance(item,dict):
+                                    continue
+                                n = item.get("index")
+                                if type(n) is not int or not 1 <= n <= len(batch):
+                                    continue
+                                j = start+n-1
+                                obj = decode(json.dumps(json.dumps(item)), chunks[j][1])
+                                if item.get("aside") is True and is_aside(chunks[j][1]):
+                                    obj["aside"] = True
+                                answers[j] = obj
+                                if progress:
+                                    progress(sum(bool(x) for x in answers), len(chunks))
+                        finally:
+                            proc.wait()
+                            watchdog.cancel()
+                except OSError:
+                    pass
+            for i, (_, text) in enumerate(batch, start):
+                if not answers[i].get("step") and not answers[i].get("aside") and MODEL.is_file():
+                    context = f"Lesson: {title}\nChapter: {headings[i]}\nCurrent passage:\n{text}"
+                    try:
+                        result = subprocess.run([MODEL], input=json.dumps([context]), text=True,
+                                                capture_output=True, timeout=70, check=True)
+                        answers[i] = decode(result.stdout.strip(), text) or answers[i]
+                    except (OSError, subprocess.SubprocessError):
+                        pass
+                if progress:
+                    progress(max(i+1, sum(bool(x) for x in answers)), len(chunks))
     return answers
+
+
+def is_aside(text):
+    return bool(re.search(r"\b(sponsor|sponsored|patreon|patrons|subscribe|membership|link to join|link in the description|promo code|discount code)\b",text,re.I))
+
+
+def lesson_sections(captions):
+    pieces, headings = [], []
+    for (begin, chapter), lines in partition(captions):
+        text = " ".join(clean(line.text) for line in lines)
+        if chapter and len(text)<=4200:
+            parts = [(begin, text)]
+        else:
+            parts = sections(lines)
+        for i, (start, passage) in enumerate(parts):
+            pieces.append((begin if i == 0 else start, passage))
+            headings.append(f"{chapter} · {i+1}/{len(parts)}" if chapter and len(parts)>1 else chapter)
+    return pieces, headings
+
+
+def heading(obj, text, used, index):
+    candidate = clean(obj.get("term"))
+    tokens = set(re.findall(r"[a-z]{3,}", text.lower()))
+    for option in (candidate, clean(obj.get("idea")).rstrip(".")):
+        if not option or len(option)>96 or option.casefold() in used:
+            continue
+        words = set(re.findall(r"[a-z]{3,}",option.lower()))
+        if len(tokens & words)>=min(2,len(words)) and words:
+            return option
+    match = re.match(r"(?i)(chapter|lesson|part|section)\s+\d+\b",text)
+    if match:
+        return match[0]
+    words = re.findall(r"\b[A-Za-z][A-Za-z-]{4,}\b",text)
+    counts = Counter(w.lower() for w in words if w.lower() not in
+                     {"hello","which","where","there","their","about","could","would","these","really","going","think","right","thing","things","because","should","something","actually","still","today","other","people","first","every"})
+    return " · ".join(w.capitalize() for w,_ in counts.most_common(3)) or f"Section {index+1}"
 
 
 def fence(source):
@@ -241,7 +329,30 @@ def details(text, lesson):
     return result
 
 
-def compose(title, key, chunks, answers):
+def reconcile_names(answers, headings):
+    # Use spellings supplied by chapter labels for clear dictation variants.
+    names = set(re.findall(r"\b[A-Z][a-zA-Z]{4,}\b", " ".join(headings)))
+    def skeleton(word):
+        return re.sub("[aeiouh]", "", word.lower()).replace("j","g")
+    def replace(match):
+        word = match[0]
+        if word in names or len(skeleton(word)) < 3:
+            return word
+        candidates = [name for name in names if skeleton(name)==skeleton(word)
+                      and abs(len(name)-len(word)) <= 2 and
+                      (word[0]==name[0] and len(skeleton(word))>=4 or word[-4:]==name[-4:])]
+        return candidates[0] if len(candidates)==1 else word
+    return [{field: re.sub(r"\b[A-Z][a-zA-Z]{4,}\b", replace, value) if isinstance(value,str)
+             else value for field,value in item.items()} for item in answers]
+
+
+def compose(title, key, chunks, answers, headings=None):
+    headings = headings or [""] * len(chunks)
+    answers = reconcile_names(answers, headings)
+    used = set()
+    core = []
+    phases = []
+    references = []
     out = ["# " + md(title), f"[Watch video](https://youtu.be/{key}) · English study notes · Approximate timestamps",
            "> [Unverified] Based on captions. Audio and on-screen details could not be checked independently."]
     document = key.startswith("pdf:")
@@ -262,11 +373,23 @@ def compose(title, key, chunks, answers):
     for i, (start, text) in enumerate(chunks):
         obj = answers[i] if i < len(answers) else {}
         source = link(key, start)
-        topic = obj.get("term") or " ".join(text.split()[:5])
+        topic = headings[i] or heading(obj, text, used, i)
+        if topic.casefold() in used:
+            topic += f" · {i+1}"
+        used.add(topic.casefold())
         chapters.append((start, topic))
+        sponsored = (i>0 and "sponsor" in chunks[i-1][1][-250:].lower() and is_aside(text))
+        if obj.get("aside") or sponsored or ("link to join" in text.lower() and "community" in text.lower() and i==len(chunks)-1):
+            references.append(f"- **{md(topic)}** · {source}")
+            continue
+        core.append((start, topic))
+        if re.match(r"^(phase|step|stage)\s*\d+",topic,re.I):
+            phases.append((start, topic.split("(")[0].strip()))
         quotes = excerpt(text)["points"]
-        ideas.append((obj.get("idea", quotes[0]), source))
-        lesson = [f"### {i+1}. {md(topic)} · {source}"]
+        idea = obj.get("idea") or quotes[0]
+        if len(idea.split()) <= 45:
+            ideas.append((idea, source))
+        lesson = [f"### {len(lessons)+1}. {md(topic)} · {source}"]
         if re.search(r'\b(inaudible|unintelligible|unclear audio)\b|\[\s*__+\s*\]', text, re.I):
             lesson.append("> [Unverified] The source marks a gap in this passage.")
         if not obj.get("step"):
@@ -283,36 +406,58 @@ def compose(title, key, chunks, answers):
                     lesson.append(f"**In the {kind}** — “{md(quote)}”")
                 continue
             seen.add(value.casefold())
+            if field == "step" and obj.get("step") and ("%" in value or " percent" in value):
+                prefix = "**The speaker’s account** — " if not document else "**The document’s account** — "
+            if field == "step" and obj.get("step") and headings[i]:
+                sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", value)
+                if len(sentences) >= 4:
+                    cut = len(sentences)//2
+                    lesson.append(prefix + grounded(" ".join(sentences[:cut]),text))
+                    lesson.append(grounded(" ".join(sentences[cut:]),text))
+                    continue
             lesson.append(prefix + grounded(value, text))
         primary = text
         if i+1 < len(chunks):
             overlap = chunks[i+1][1][:450].rsplit(". ", 1)[0]
             if overlap and text.endswith(" " + overlap):
                 primary = text[:-len(overlap)].strip()
-        extra = details(primary, lesson)
+        extra = [] if obj.get("step") else details(primary, lesson)
         if extra:
             lesson.extend([f"**Supporting details from the {source_name}**", "\n".join(extra)])
         lessons.append(lesson)
         if obj.get('review') and obj.get('step') and '?' in obj['review']:
             question = obj['review'].split("?")[0].strip() + "?"
             check = evidence(text, question + " " + obj.get("example", ""))
-            if check:
+            answer = obj.get("answer")
+            if answer and evidence(text, answer):
+                reviews.append(f"- **{md(question)}** {source}\n  - {grounded(answer,text)}")
+            elif check and not obj.get("idea"):
                 reviews.append(f"- **{md(question)}** {source}\n  - Source clue — “{md(check)}”")
         process = obj.get("process", [])
         if len(set(process)) >= 3 and all(len(action.split()) >= 2 for action in process) and len(obj.get("step", "").split()) >= 35:
             # Show only operations with support in the captions, next to the explanation.
             if all(evidence(text, action) or action.lower() in text.lower()
                    or evidence(obj["step"], action) for action in process):
-                processes.append((len(process), i, process))
+                processes.append((len(process), len(lessons)-1, process))
+    if not lessons:
+        lessons = [[f"### {md(name)} · {link(key, start)}"] for start,name in chapters]
     bullets = spread(ideas, 5)
+    if 2 <= len(phases) <= 3:
+        selected = {link(key,t) for t,_ in phases}
+        if ideas:
+            selected.update((ideas[0][1],ideas[-1][1]))
+        bullets = [item for item in ideas if item[1] in selected][:5]
+    idea_refs = {ref for _,ref in ideas}
     for obj, (t, _) in zip(answers, chunks):
+        if link(key,t) not in idea_refs:
+            continue
         for field in ("step", "definition", "answer"):
             if len(bullets) < 3 and obj.get(field) and obj[field] not in [s for s, _ in bullets]:
                 bullets.append((obj[field], link(key, t)))
     if len(bullets) < 3:
         out.append("> [Unverified] Too little material for three distinct takeaways.")
     out += ["## Executive Summary", "\n".join(f"- {grounded(s, sources[ref])} {ref}" for s, ref in bullets)]
-    out += [f"## How the {kind} unfolds", "[Inference] Arrows follow the order of the lesson.", video_map(spread(chapters, 12), document)]
+    out += [f"## How the {kind} unfolds", "[Inference] Main topics in order of appearance.", video_map(spread(core or chapters, 12), document)]
     out += ["## Core Concepts & Definitions", "### Step-by-Step Breakdown"]
     for first in range(0, len(lessons), 6):
         candidates = [p for p in processes if first <= p[1] < first+6]
@@ -321,7 +466,10 @@ def compose(title, key, chunks, answers):
             lessons[index] += ["[Inference] How the steps fit together", flow(actions)]
     for lesson in lessons:
         out.extend(lesson)
-    graph = comparison(chunks, key)
+    if references:
+        out.extend(["### Additional segments · [Inference] Promotional material", "\n".join(references)])
+    core_times = {x[0] for x in core}
+    graph = comparison([(t,s) for t,s in chunks if t in core_times], key)
     if graph:
         out.append(graph)
     out.append("## Common Pitfalls & Exam/Review Takeaways")
@@ -335,14 +483,19 @@ def compose(title, key, chunks, answers):
     out += ["[Inference] Explain each answer in your own words, then check the source passage.",
             "\n".join(reviews) or "\n".join(
                 f"- How would you explain **{md(topic)}** in your own words? {link(key,t)}"
-                for t, topic in chapters)]
+                for t, topic in (core or chapters))]
     return "\n\n".join(out) + "\n"
 
 
 def summary(title, key, captions, progress=None):
-    chunks = [(p.start, p.text) for p in captions] if key.startswith("pdf:") else sections(captions)
+    if key.startswith("pdf:"):
+        chunks = [(p.start, p.text) for p in captions]
+        headings = [""] * len(chunks)
+    else:
+        chunks, headings = lesson_sections(captions)
     if not chunks:
         raise ValueError("No readable captions")
     if progress:
         progress(0, len(chunks))
-    return compose(title, key, chunks, generate(chunks, progress))
+    answers = generate(chunks, progress, title, headings)
+    return compose(title, key, chunks, answers, headings)

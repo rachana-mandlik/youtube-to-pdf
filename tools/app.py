@@ -1,4 +1,5 @@
 import os
+import secrets
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from io import BytesIO
@@ -6,10 +7,10 @@ from pypdf import PdfReader
 from functools import lru_cache
 from time import monotonic
 if __package__:
-    from . import inputs
+    from . import inputs, chapters
     from .notes import summary
 else:
-    import inputs
+    import inputs, chapters
     from notes import summary
 import re
 from html import escape
@@ -28,6 +29,9 @@ app.config.update(MAX_CONTENT_LENGTH=8192, TRUSTED_HOSTS=["127.0.0.1", "localhos
 
 
 def video_id(value):
+    value = value.strip()
+    if value.startswith("ttps://"):
+        value = "h" + value
     url = urlsplit(value if "://" in value else "https://" + value)
     path = url.path.strip("/")
     if url.scheme not in ("http", "https"):
@@ -50,7 +54,10 @@ def video_id(value):
 class Session(requests.Session):
     def request(self, *args, **kwargs):
         kwargs.setdefault("timeout", 15)
-        return super().request(*args, **kwargs)
+        response = super().request(*args, **kwargs)
+        if urlsplit(response.url).path == "/watch" and response.ok:
+            self.marks = chapters.chapter_marks(response.text)
+        return response
 
 
 class EnglishUnavailable(Exception):
@@ -81,7 +88,7 @@ def fetch(key):
         info = session.get("https://www.youtube.com/oembed", params={
             "url": "https://www.youtube.com/watch?v=" + key, "format": "json"})
         info.raise_for_status()
-        return info.json()["title"], captions
+        return info.json()["title"], chapters.VideoCaptions(captions, getattr(session, "marks", []))
 
 
 def render(title, key, captions):
@@ -200,6 +207,7 @@ class PageLimitError(Exception):
 
 # Let mobile clients poll while the local model works through a long lecture.
 pool = ThreadPoolExecutor(max_workers=1)
+renderer = ThreadPoolExecutor(max_workers=1)
 jobs_lock = Lock()
 jobs = {}
 
@@ -212,30 +220,69 @@ def load_source(key):
 
 
 def prepare(key):
+    with jobs_lock:
+        jobs[key]["phase"] = "source"
     title, captions = load_source(key)
     def report(done, total):
         with jobs_lock:
-            jobs[key]["progress"] = (done, total)
+            jobs[key].update(progress=(done, total), phase="writing")
     source = summary(title, key, captions, report)
     with jobs_lock:
-        jobs[key]["finished"] = monotonic()
+        jobs[key].update(finished=monotonic(), phase="written")
     return title, source
+
+
+def idle(job):
+    return job["future"].done() and ("pdf" not in job or job["pdf"].done())
 
 
 def get_job(key):
     with jobs_lock:
         now = monotonic()
         for video, entry in list(jobs.items()):
-            if entry["future"].done() and now - entry["finished"] > 900:
+            if idle(entry) and now - entry["finished"] > 900:
                 del jobs[video]
         if key not in jobs:
             if len(jobs) >= 8:
-                completed = [k for k in jobs if jobs[k]["future"].done()]
+                completed = [k for k in jobs if idle(jobs[k])]
                 if not completed:
                     return None
                 del jobs[completed[0]]
-            jobs[key] = dict(progress=(0, 0), finished=now, future=pool.submit(prepare, key))
+            jobs[key] = dict(progress=(0, 0), finished=now, phase="queued",
+                             token=secrets.token_urlsafe(24), future=pool.submit(prepare, key))
         return jobs[key]
+
+
+def render_job(job, source):
+    try:
+        return print_pdf(source, markdown=True)
+    finally:
+        with jobs_lock:
+            job["finished"] = monotonic()
+
+
+def attachment(title, data, notes, markdown, inline=False):
+    from urllib.parse import quote
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', '-', title).strip(' .')
+    name = name.encode()[:230].decode(errors="ignore") or "Study notes"
+    if notes:
+        name += " - Summary"
+    disposition = "inline" if inline else "attachment"
+    return Response(data, mimetype="text/markdown" if markdown else "application/pdf", headers={
+        "Content-Disposition": disposition + "; filename*=UTF-8''" + quote(name + (".md" if markdown else ".pdf")),
+        "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
+@app.get("/ready/<token>")
+def ready(token):
+    with jobs_lock:
+        job = next((item for item in jobs.values() if secrets.compare_digest(
+            item["token"].encode(), token.encode())), None)
+        if (not job or not idle(job) or "pdf" not in job or
+                job["pdf"].exception() or monotonic()-job["finished"] > 900):
+            return "This link expired. Return to Study Notes and tap Summary PDF again.", 410
+    title, _ = job["future"].result()
+    return attachment(title, job["pdf"].result(), True, False, request.args.get("view")=="1")
 
 
 @app.post("/markdown")
@@ -269,7 +316,7 @@ def pdf():
                 return "Several videos are being processed. Try again shortly.", 503
             if request.json.get("poll") and not job["future"].done():
                 done, total = job["progress"]
-                return {"done": done, "total": total}, 202
+                return {"done": done, "total": total, "phase": job["phase"]}, 202
             try:
                 title, source = job["future"].result()
             except Exception:
@@ -277,7 +324,24 @@ def pdf():
                     if jobs.get(key) is job:
                         del jobs[key]
                 raise
-            data = source.encode() if markdown else print_pdf(source, markdown=True)
+            if markdown:
+                data = source.encode()
+            else:
+                with jobs_lock:
+                    if "pdf" not in job:
+                        job["pdf"] = renderer.submit(render_job, job, source)
+                    future = job["pdf"]
+                if request.json.get("poll") and not future.done():
+                    return {"phase": "rendering"}, 202
+                try:
+                    data = future.result()
+                except Exception:
+                    with jobs_lock:
+                        if job.get("pdf") is future:
+                            job.pop("pdf")
+                    raise
+                if request.json.get("readyLink"):
+                    return {"ready": "/ready/" + job["token"], "title": title}, 200, {"Cache-Control":"no-store"}
         else:
             title, captions = load_source(key)
             data = render(title, key, captions)
@@ -292,14 +356,7 @@ def pdf():
     except Exception:
         app.logger.exception("Transcript export failed")
         return "Couldn’t create the file. Check your input and try again.", 502
-    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', '-', title).strip(' .')
-    name = name.encode()[:240].decode(errors="ignore") or key
-    if notes:
-        name += " - Summary"
-    from urllib.parse import quote
-    return Response(data, mimetype="text/markdown" if markdown else "application/pdf", headers={
-        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name + (".md" if markdown else ".pdf")),
-        "Cache-Control": "no-store"})
+    return attachment(title, data, notes, markdown)
 
 
 if __name__ == "__main__":

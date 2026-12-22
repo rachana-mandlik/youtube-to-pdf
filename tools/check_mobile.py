@@ -36,6 +36,9 @@ with sync_playwright() as pw:
     page.wait_for_timeout(600)
     assert len(uploads)==2 and all(r.url.endswith('/import/text') for r in uploads)
     assert 'Sunlight' in json.loads(uploads[-1].post_data)['pages'][0]
+    if not downloads:
+        with page.expect_download(timeout=15000):
+            page.click("#savePdf")
     assert downloads, "No PDF download received"
     downloads[0].save_as(temp/'phone.pdf')
     pdf=PdfReader(temp/'phone.pdf')

@@ -23,6 +23,10 @@ h3+p{break-after:avoid}
 p>strong{color:#0c5859}
 figure svg{max-height:325px}
 h2:last-of-type{break-before:page}
+body:has(section:nth-of-type(5)) h2:last-of-type{break-before:auto}
+section>p:last-child{break-inside:avoid}
+section>p{margin:6px 0;line-height:1.42}
+section>h3{margin-top:13px}
 h2:nth-of-type(3){break-before:page}
 section{break-inside:auto}
 section>ul{font-size:10pt;color:#40586b}

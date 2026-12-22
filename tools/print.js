@@ -3,9 +3,21 @@ async source => {
     themeVariables:{fontFamily:'Arial',primaryColor:'#e1f4ef',primaryTextColor:'#143746',
       primaryBorderColor:'#50928f',lineColor:'#216969',xyChart:{plotColorPalette:'#127a78'}}})
   document.body.innerHTML=marked.parse(source,{gfm:true})
+  document.title=(document.querySelector('h1')?.textContent || 'Study notes')+' - Summary'
   let id=0
   for(const block of document.querySelectorAll('pre code.language-mermaid')){
-    const {svg}=await mermaid.render('study'+id++,block.textContent.trim())
+    let svg
+    try{
+      const source=block.textContent.trim()
+      await mermaid.parse(source)
+      svg=(await mermaid.render('study'+id++,source)).svg
+    }catch{
+      const fallback=document.createElement('p')
+      const nodes=Array.from(block.textContent.matchAll(/\["([^"]+)"\]/g),m=>m[1])
+      fallback.textContent=nodes.length?nodes.join(' → '):'Chart unavailable. See the accompanying text.'
+      block.parentNode.replaceWith(fallback)
+      continue
+    }
     const figure=document.createElement('figure')
     figure.innerHTML=svg
     block.parentNode.replaceWith(figure)

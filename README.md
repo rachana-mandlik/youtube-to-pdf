@@ -16,6 +16,8 @@ Turn a YouTube video, a PDF or a recording into English study notes. Download a 
 2. Select **Transcript PDF**, **Summary PDF** or **Download Markdown source** under **Output**.
 3. Keep the page open while the app processes the source. Long recordings and lectures can take several minutes.
 
+On iPhone, tap **Open Summary PDF** to preview or **Download a copy** to save. If interrupted, return to the same tab and tap **Resume Summary PDF**. The Mac continues working while checking is paused. The result link expires after 15 minutes or earlier under load. Start a new request if the Mac server restarted.
+
 Summary PDFs have **3–200 pages**. Very large PDFs may have condensed explanations. Download Markdown to keep the full generated notes. The page range applies only to Summary PDF.
 
 ## Set up the Mac
@@ -30,11 +32,19 @@ python3 -m venv .venv
 npm ci --ignore-scripts
 PLAYWRIGHT_BROWSERS_PATH=.venv/browsers .venv/bin/playwright install chromium --only-shell
 mkdir -p .tmp
-swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v3
+swiftc -parse-as-library tools/Notes.swift -o .tmp/notes-v4
 .venv/bin/python tools/setup_audio.py
 ```
 
-The last command downloads the multilingual Whisper Base model for audio. Skip it if you only use PDFs and YouTube. Rebuild the Swift helper after editing [Notes.swift](tools/Notes.swift) or clearing `.tmp/`. If the helper is unavailable, the app uses labelled excerpts for affected sections.
+On Apple Silicon, install the local lesson editor in its own environment. The model download is about 2.3 GB. Skip this block to use the Swift fallback.
+
+```sh
+python3 -m venv .venv/teacher
+.venv/teacher/bin/python -m pip install mlx-lm==0.31.3
+.venv/bin/python tools/setup_teacher.py
+```
+
+The audio setup command downloads the multilingual Whisper Base model for audio. Skip it if you only use PDFs and YouTube. Rebuild the Swift helper after editing [Notes.swift](tools/Notes.swift) or clearing `.tmp/`. If neither local model is available, the app uses labelled excerpts for affected sections.
 
 For Mac-only access, run the following command and open [Study Notes](http://127.0.0.1:5055/).
 
