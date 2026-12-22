@@ -5,8 +5,8 @@ Paste a public YouTube URL to download a timestamped PDF named after the video. 
 ## Input and output
 
 - YouTube produces an English transcript and timestamped notes.
-- Import PDF accepts documents with selectable text. Download PDF saves the original locally. Summary PDF and Markdown use extracted text and page numbers. Images and scanned pages require separate OCR.
-- Record Audio records a microphone or accepts an audio file. Download PDF exports the English transcript. Summary PDF and Markdown use the transcription. The multilingual Whisper Base model runs on the Mac. Recognition and translation can be inaccurate.
+- Import PDF accepts documents with selectable text. Transcript PDF saves the original locally. Summary PDF and Markdown use extracted text and page numbers. Images and scanned pages require separate OCR.
+- Record Audio records a microphone or accepts an audio file. Transcript PDF exports the English transcript. Summary PDF and Markdown use the transcription. The multilingual Whisper Base model runs on the Mac. Recognition and translation can be inaccurate.
 
 Use files under 100 MB. Files are sent to the Mac when processing is requested. Temporary input handles expire after an hour or earlier under load. Use trusted Wi-Fi only. The local network connection uses plain HTTP.
 
