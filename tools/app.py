@@ -1,4 +1,10 @@
 import os
+from functools import lru_cache
+from time import monotonic
+if __package__:
+    from .notes import summary
+else:
+    from notes import summary
 import re
 from html import escape
 from pathlib import Path
@@ -92,6 +98,10 @@ def render(title, key, captions):
     <a href="https://youtu.be/{key}">youtu.be/{key}</a>"""
     for start, lines in blocks:
         html += f'<section><b>{start//60:02}:{start%60:02}</b><div dir="auto">{escape(" ".join(lines))}</div></section>'
+    return print_pdf(html)
+
+
+def print_pdf(html):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         page = browser.new_page(java_script_enabled=False)
@@ -108,6 +118,12 @@ def index():
     return (ROOT.parent / "docs/index.html").read_text()
 
 
+@lru_cache(maxsize=8)
+def cached_video(key, period):
+    return fetch(key)
+
+
+@app.post("/summary")
 @app.post("/pdf")
 def pdf():
     if not request.is_json:
@@ -119,8 +135,9 @@ def pdf():
     if not key:
         return "Paste a valid YouTube video link.", 400
     try:
-        title, captions = fetch(key)
-        data = render(title, key, captions)
+        title, captions = cached_video(key, int(monotonic() // 900))
+        notes = request.path == "/summary"
+        data = print_pdf(summary(title, key, captions)) if notes else render(title, key, captions)
     except EnglishUnavailable:
         return "YouTube has no English captions or English translation for this video.", 422
     except TranscriptsDisabled:
@@ -132,6 +149,8 @@ def pdf():
         return "Couldn’t create the PDF. Check that the video is public and try again.", 502
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', '-', title).strip(' .')
     name = name.encode()[:240].decode(errors="ignore") or key
+    if notes:
+        name += " - Summary"
     from urllib.parse import quote
     return Response(data, mimetype="application/pdf", headers={
         "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name + ".pdf"),

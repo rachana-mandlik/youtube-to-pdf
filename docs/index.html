@@ -17,6 +17,9 @@ form>svg{position:absolute;left:18px;top:19px;color:#77747a}
 button{margin-top:14px;border:0;background:#df3029;color:white;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:0 4px 9px #c3332321}
 button:hover{background:#c72721}
 button:disabled{opacity:.7;cursor:progress}
+#summary{background:white;color:#232638;border:1px solid #ccc9c6;box-shadow:none;margin-top:10px}
+#summary:hover{background:#f2f1ee}
+#summary[hidden]{display:none}
 #status{font-size:14px;margin-top:18px;min-height:44px}
 </style>
 <main>
@@ -40,6 +43,7 @@ button:disabled{opacity:.7;cursor:progress}
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>
 <input required type="text" inputmode="url" aria-label="YouTube video link" placeholder="Paste a YouTube link here" autocomplete="off">
 <button><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3V15M7 10L12 15L17 10M4 16V21H20V16"/></svg><span>Download PDF</span></button>
+<button id="summary"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 2h10l4 4v16H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Summary PDF</span></button>
 <p id="status" role="status">Uses English captions or YouTube’s English translation.</p>
 </form>
 </main>
@@ -48,6 +52,7 @@ const form=document.querySelector('form'), message=document.querySelector('#stat
 if(location.hostname.endsWith('.github.io')){
  const input=form.querySelector('input')
  const label=form.querySelector('span')
+ document.querySelector('#summary').hidden=true
  const saved=localStorage.getItem('macAddress') || ''
  input.placeholder='Mac Wi-Fi address, e.g. 192.168.1.20'
  input.setAttribute('aria-label','Mac Wi-Fi address')
@@ -67,12 +72,14 @@ if(location.hostname.endsWith('.github.io')){
  }
 }else form.onsubmit=async event=>{
  event.preventDefault()
- const button=form.querySelector('button'), label=button.querySelector('span')
- button.disabled=true
+ const button=event.submitter || form.querySelector('button'), label=button.querySelector('span')
+ const notes=button.id==='summary', original=label.textContent
+ const buttons=form.querySelectorAll('button')
+ buttons.forEach(b=>b.disabled=true)
  label.textContent='Creating PDF…'
- message.textContent='Fetching captions and formatting your transcript…'
+ message.textContent=notes?'Preparing English study notes and visuals… This can take a minute.':'Fetching captions and formatting your transcript…'
  try{
-  const result=await fetch('/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:form.querySelector('input').value})})
+  const result=await fetch(notes?'/summary':'/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:form.querySelector('input').value})})
   if(!result.ok){
    message.textContent=result.status===413?'This link is too long.':await result.text()
    return
@@ -84,7 +91,7 @@ if(location.hostname.endsWith('.github.io')){
   setTimeout(()=>URL.revokeObjectURL(link.href),60000)
   message.textContent='Your PDF is ready. Check your downloads.'
  }catch{message.textContent='Connection failed. Please try again.'}
- finally{button.disabled=false;label.textContent='Download PDF'}
+ finally{buttons.forEach(b=>b.disabled=false);label.textContent=original}
 }
 </script>
 </html>
