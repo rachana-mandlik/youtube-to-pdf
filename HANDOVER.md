@@ -4,7 +4,7 @@
 
 ## Verify a change
 
-Follow [Mac setup](README.md#mac-setup) first. Run commands from the repository root.
+Follow [local developer setup](README.md#optional-local-setup-for-developers) first. Run commands from the repository root.
 
 ```sh
 .venv/bin/python -m unittest discover -s tools -p 'test_*.py'
@@ -36,7 +36,7 @@ For a new deployment, use [render.yaml](render.yaml) with [Dockerfile](Dockerfil
 | --- | --- |
 | Scriptable does not open | Verify the script name is exactly Transcript and open the page in Safari. Copy the latest helper again. |
 | First request is slow | Allow the free service to start. The client timeout is two minutes. |
-| HTTP 400 or 413 | Check the video URL and XML format. Render accepts 2 MiB and the optional LAN server accepts 8 KiB. |
+| HTTP 400 or 413 | Check the video URL and XML format. Render accepts 2 MiB. |
 | HTTP 422 | Try a public video with English captions or an English translation. |
 | HTTP 429 | Wait for the active export to finish before retrying. |
 | YouTube blocks the hosted request | Try the iPhone helper or local Mac route. A successful homepage response alone does not verify captions. |

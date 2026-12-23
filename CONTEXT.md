@@ -6,7 +6,6 @@ Keep the interface focused on one YouTube link and one PDF export. The current s
 
 1. [GitHub Pages](docs/index.html) serves the iPhone interface. A user gesture opens the installed [Scriptable helper](docs/Transcript.js) with a validated video ID. The helper retrieves the title and English captions from YouTube. It submits JSON containing `url`, `title` and `xml` to Render and exports the response to Files.
 2. Desktop Pages visitors redirect to Render. The local and hosted web forms submit only `url`. [Flask](tools/app.py) retrieves captions with youtube-transcript-api and the title with YouTube oEmbed. Hosting networks may be blocked.
-3. The optional [LAN server](tools/lan.py) restricts requests to the configured subnet. The Pages fragment `#local` opens the address launcher.
 
 ## Shared rendering
 

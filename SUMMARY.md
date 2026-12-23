@@ -17,6 +17,5 @@ The PDF includes the title, a short video link, timestamped paragraphs and page 
 
 - **iPhone** — The free Scriptable helper retrieves captions on the device. Render formats the PDF. An internet connection is required.
 - **Desktop** — The hosted service may be blocked by YouTube. Running the Python app locally lets the computer request captions directly.
-- **Shared Wi-Fi** — An optional local server can serve a phone while the Mac stays awake.
 
 There is one output, **Transcript PDF**. Earlier notes, recording and document import features are [archived](archive/README.md).
