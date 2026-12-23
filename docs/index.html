@@ -76,8 +76,10 @@ form.onsubmit=async event=>{
  button.disabled=true
  label.textContent='Creating PDF…'
  statusBox.textContent='Fetching English captions…'
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),120000)
  try{
-  const result=await fetch('/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('url').value})})
+  const result=await fetch('/pdf',{signal:controller.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('url').value})})
   if(!result.ok){
    statusBox.textContent=result.status===413?'This link is too long.':await result.text()
    return
@@ -90,8 +92,8 @@ form.onsubmit=async event=>{
   link.remove()
   setTimeout(()=>URL.revokeObjectURL(link.href),60000)
   statusBox.textContent='Your transcript is ready. Check your downloads.'
- }catch{statusBox.textContent='Check your connection to the Mac and try again.'}
- finally{button.disabled=false;label.textContent='Transcript PDF'}
+ }catch(error){statusBox.textContent=error.name==='AbortError'?'The request timed out. Please try again.':'Check your internet connection and try again.'}
+ finally{clearTimeout(timer);button.disabled=false;label.textContent='Transcript PDF'}
 }
 </script>
 </html>

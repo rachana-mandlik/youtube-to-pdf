@@ -1,5 +1,6 @@
 import os
 import re
+from threading import BoundedSemaphore
 from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
@@ -13,6 +14,12 @@ ROOT = Path(__file__).resolve().parent
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(ROOT.parent / ".venv/browsers"))
 app = Flask(__name__)
 app.config.update(MAX_CONTENT_LENGTH=8192, TRUSTED_HOSTS=["127.0.0.1", "localhost"])
+
+
+if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
+    app.config["TRUSTED_HOSTS"].append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
+
+export_slot = BoundedSemaphore(1)
 
 
 def video_id(value):
@@ -127,6 +134,8 @@ def pdf():
         key = None
     if not key:
         return "Paste a valid YouTube video link.", 400
+    if not export_slot.acquire(blocking=False):
+        return "Another PDF is being created. Please retry shortly.", 429
     try:
         title, captions = fetch(key)
         data = render(title, key, captions)
@@ -139,6 +148,8 @@ def pdf():
     except Exception:
         app.logger.exception("Transcript export failed")
         return "Couldn’t create the file. Check your input and try again.", 502
+    finally:
+        export_slot.release()
     from urllib.parse import quote
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', '-', title).strip(' .')
     name = name.encode()[:230].decode(errors="ignore") or key

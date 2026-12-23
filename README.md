@@ -2,6 +2,12 @@
 
 Paste a public YouTube link and tap **Transcript PDF** to download a timestamped English transcript named after the video. The app prefers manual English captions, then automatic English captions, then YouTube's English translation. Videos without accessible English captions or translation cannot be exported.
 
+## iPhone without a Mac
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/rachana-mandlik/youtube-to-pdf) using the included free web service blueprint. Open the resulting HTTPS service URL in Safari and bookmark it. GitHub Pages remains the local Wi-Fi launcher.
+
+The hosted service is public. Anyone with its URL can request an export. It processes one export at a time and sends the video ID to YouTube. YouTube may block requests from hosting providers. Test a known captioned video before relying on this setup.
+
 ## Mac setup
 
 Run these commands from the repository root with Python 3.10+.

@@ -1,0 +1,8 @@
+**
+!requirements.txt
+!tools/
+tools/*
+!tools/app.py
+!docs/
+docs/*
+!docs/index.html
