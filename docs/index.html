@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Study Notes</title>
+<title>YouTube to PDF</title>
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -13,125 +13,48 @@ h1{font-size:clamp(32px,7vw,42px);letter-spacing:-.05em;margin:0}
 h2{font-size:18px;letter-spacing:-.03em;margin:0 0 13px}
 p{color:#62626a;font-size:14px;text-align:center;line-height:1.45;margin:12px 0 0}
 form{margin-top:28px;background:#fff;border-radius:24px;padding:clamp(16px,5vw,28px);border:1px solid #e8e5df;box-shadow:0 8px 26px #38352608}
-button,input,.pick{font:inherit;border:1px solid #dcdbe0;border-radius:12px;min-height:52px;color:inherit;width:100%;background:#fff}
-button,.pick{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600}
-button:hover,.pick:hover{background:#f8f7f5}
+button,input{font:inherit;border:1px solid #dcdbe0;border-radius:12px;min-height:52px;color:inherit;width:100%;background:#fff}
+button{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600}
+button:hover{background:#f8f7f5}
 :focus-visible{outline:3px solid #ee9e97;outline-offset:2px}
 button:disabled{opacity:.55;cursor:default}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:16px}
-.tabs button{font-size:clamp(12px,3.2vw,14px);padding:10px 0;flex-direction:column;gap:6px;min-height:76px}
-.tabs [aria-pressed=true]{color:#bf2b25;background:#fff4f1;border-color:#dc453a;box-shadow:inset 0 0 0 .4px #dc453a}
 svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 header svg{width:48px;height:54px}
 input{padding:0 13px 0 43px;background:#fafafa}
 .field{position:relative}
 .field svg{position:absolute;top:16px;left:13px;color:#777681}
-.panel p{font-size:13px;text-align:left;margin:10px 2px 0}
-.pick{border:1.5px dashed #bdbbc1;background:#fafafa;padding:12px;font-size:14px;overflow-wrap:anywhere}
-#record{color:#b32921;background:#fff4f1;border-color:#f6c6bd;margin-bottom:9px}
-audio{width:100%;margin-top:10px}
-hr{border:none;border-top:1px solid #eae8e5;margin:24px 0}
 .primary{background:#dc312a;color:white;border:0;box-shadow:0 3px 6px #80241214}
 .primary:hover{background:#c72721}
-#summary{margin-top:10px}
-#markdown{font-size:14px;min-height:34px;margin-top:8px;color:#565660;text-decoration:underline;border:0}
 #status{min-height:22px;overflow-wrap:anywhere}
 a{color:#aa302c}
-#save{display:block;text-align:center;padding:10px;font-size:14px;font-weight:600}
 #status:empty{display:none}
-#chooseSound{font-size:14px}
 #open{margin-top:12px}
 #address{padding:0 14px}
-#activity,#ready{margin-top:16px;background:#f7f7f5;border-radius:12px;padding:14px}
-#activity p,#ready p{margin:0 0 8px;overflow-wrap:anywhere}
-progress{width:100%;accent-color:#ba352d}
-#activity button{font-size:14px;min-height:36px;margin-top:8px}
-#ready a{display:block;text-align:center;padding:11px 6px;font-weight:600;overflow-wrap:anywhere}
-#viewPdf{background:#176456;color:white;border-radius:10px;text-decoration:none}
-#resume{margin-top:10px}
+
+#download{margin-top:14px}
 </style>
 <main>
 <header>
 <svg viewBox="0 0 48 54" aria-hidden="true"><rect x="4" y="6" width="32" height="43" rx="5" transform="rotate(-9 20 27)" fill="#ffcdc4" stroke="none"/><rect x="10" y="4" width="33" height="44" rx="5" fill="#df352c" stroke="none"/><path stroke="white" stroke-width="2.6" d="M18 16h17m-17 7h17m-17 7h10"/></svg>
-<h1>Study Notes</h1>
+<h1>YouTube to PDF</h1>
 </header>
-<p id="intro">Study from videos, PDFs and audio.</p>
+<p id="intro">Download an English transcript with timestamps.</p>
 <form id="launcher" hidden>
 <h2>Connect to your Mac</h2>
 <input id="address" required placeholder="Mac Wi-Fi address" aria-label="Mac Wi-Fi address">
-<button id="open" class="primary">Open Study Notes</button>
+<button id="open" class="primary">Open YouTube to PDF</button>
 <p>Keep your Mac running on the same Wi-Fi.</p>
 </form>
-<form id="study">
-<section>
-<h2>Input</h2>
-<div class="tabs" role="group" aria-label="Input type">
-<button type="button" data-tab="youtube" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>YouTube</button>
-<button type="button" data-tab="document" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5zM14 2v5h5M9 12h6M9 16h6"/></svg>Import PDF</button>
-<button type="button" data-tab="audio" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8"/></svg>Record Audio</button>
-</div>
-<div class="panel" id="youtube">
-<div class="field"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg><input id="url" required inputmode="url" placeholder="Paste a YouTube link here" aria-label="YouTube video link"></div>
-<p>Uses English captions or YouTube’s English translation.</p>
-</div>
-<div class="panel" id="document" hidden>
-<input id="pdfFile" type="file" accept=".pdf,application/pdf" hidden>
-<button type="button" class="pick" id="choosePdf">Choose a PDF</button>
-<p>Transcript PDF keeps the original. For notes, this device sends only extracted text and the file name to your Mac. Use a PDF with selectable text.</p>
-</div>
-<div class="panel" id="audio" hidden>
-<button type="button" id="record">● Start recording</button>
-<input id="sound" type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
-<button type="button" class="pick" id="chooseSound">Choose an audio file</button>
-<audio id="preview" controls hidden></audio>
-<a id="save" hidden>Save recording</a>
-<p id="micInfo">Record here or choose a saved recording. Your Mac transcribes speech into English.</p>
-</div>
-</section>
-<div id="outputs">
-<hr>
-<h2>Output</h2>
+<form id="study"><div class="field"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg><input id="url" required inputmode="url" placeholder="Paste a YouTube link here" aria-label="YouTube video link"></div>
 <button class="primary" id="download"><svg viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15L17 10M4 16V21H20V16"/></svg><span>Transcript PDF</span></button>
-<button id="summary"><svg viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Summary PDF</span></button>
-<button id="markdown"><span>Download Markdown source</span></button>
-</div>
 <p id="status" role="status"></p>
-<div id="activity" hidden>
-<p id="elapsed"></p><progress id="progress" aria-label="Summary progress"></progress>
-<button id="pause" type="button">Pause checking</button>
-</div>
-<button type="button" id="resume" hidden>Resume Summary PDF</button>
-<div id="ready" hidden>
-<p id="readyTitle"></p>
-<a id="viewPdf" target="_blank" rel="noopener noreferrer">Open Summary PDF</a>
-<a id="savePdf" download>Download a copy</a>
-</div>
 </form>
 </main>
 <script>
 const $=id=>document.getElementById(id)
-const form=$('study'), statusBox=$('status'), tabs=[...document.querySelectorAll('[data-tab]')]
-const pages=location.hostname.endsWith('.github.io'), recorderOnly=pages && location.hash==='#record'
-const files={},handles={}
-let mode='youtube', recorder, timer, busy=false, recording=false
-function lock(){
- for(const button of form.querySelectorAll('button'))button.disabled=button.id!=='pause' && (busy || (recording && button.id!=='record'))
- $('url').disabled=mode!=='youtube'||busy
-}
-function selectTab(name){
- $('ready').hidden=true
- mode=name
- for(const tab of tabs){
-  const active=tab.dataset.tab===mode
-  $(tab.dataset.tab).hidden=!active
-  tab.setAttribute('aria-pressed',String(active))
- }
- $('preview').pause();$('save').hidden=name!=='audio'||!files.audio
- statusBox.textContent=''
- lock()
-}
-tabs.forEach(tab=>tab.onclick=()=>selectTab(tab.dataset.tab))
-if(pages && !recorderOnly){
+const form=$('study'), statusBox=$('status')
+if(location.hostname.endsWith('.github.io')){
+
  form.hidden=true
  $('launcher').hidden=false
  $('address').value=localStorage.getItem('macAddress')||''
@@ -146,269 +69,29 @@ if(pages && !recorderOnly){
   location.assign('http://'+ip+':5055/')
  }
 }
-if(recorderOnly){
- selectTab('audio')
- document.querySelector('.tabs').hidden=$('outputs').hidden=$('chooseSound').hidden=true
- $('intro').textContent='Record audio on this device'
- $('micInfo').textContent='Stop and save the recording to Files. Return to the app and choose the saved file under Record Audio.'
-}
-if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder){
- $('record').hidden=true
- $('micInfo').textContent='Microphone access requires HTTPS or localhost. Record in Voice Memos, save to Files, then choose the file here.'
- if(!pages){
-  const a=document.createElement('a')
-  a.href='https://rachana-mandlik.github.io/youtube-to-pdf/#record'
-  a.target='_blank';a.rel='noopener noreferrer';a.textContent=' Open secure recorder'
-  $('micInfo').append(a)
- }
-}
-function selectFile(kind,file){
- $('ready').hidden=true
- if(!file)return
- statusBox.textContent=''
- if(!file.size){statusBox.textContent='The file is empty. Please try again.';return}
- if(file.size>=100*1024*1024){
-  delete files[kind];delete handles[kind]
-  if(kind==='audio'){
-   if($('preview').src)URL.revokeObjectURL($('preview').src)
-   $('preview').hidden=false
-   $('preview').src=URL.createObjectURL(file)
-   $('save').href=$('preview').src;$('save').download=file.name;$('save').hidden=false
-   $('chooseSound').textContent='Choose a smaller recording'
-  }else $('choosePdf').textContent='Choose a smaller PDF'
-  statusBox.textContent='Choose a file under 100 MB for processing.'
-  return
- }
- files[kind]=file
- delete handles[kind]
- if(kind==='document')$('choosePdf').textContent=file.name+' · Change'
- else{
-  const player=$('preview')
-  if(player.src)URL.revokeObjectURL(player.src)
-  player.src=URL.createObjectURL(file)
-  player.hidden=false
-  $('chooseSound').textContent=file.name.startsWith('Recording ')?'Choose a different file':file.name+' · Change'
-  $('save').href=player.src
-  $('save').download=file.name
-  $('save').hidden=false
- }
-}
-for(const [kind,id,btn] of [['document','pdfFile','choosePdf'],['audio','sound','chooseSound']]){
- $(btn).onclick=()=>$(id).click()
- $(id).onchange=()=>selectFile(kind,$(id).files[0])
-}
-$('record').onclick=async()=>{
- if(recording){if(recorder?.state==='recording')recorder.stop();return}
- let stream
- busy=true;lock();statusBox.textContent='Waiting for microphone permission…'
- try{
-  stream=await navigator.mediaDevices.getUserMedia({audio:true})
-  const parts=[]
-  recorder=new MediaRecorder(stream)
-  recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
-  recorder.onstop=()=>{
-   stream.getTracks().forEach(t=>t.stop())
-   clearInterval(timer);recording=false;lock()
-   $('record').textContent='● Record again'
-   const type=recorder.mimeType||parts[0]?.type||'audio/webm'
-   const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm'
-   selectFile('audio',new File(parts,'Recording '+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.'+ext,{type}))
-  }
-  recorder.start(1000)
-  recording=true;statusBox.textContent=''
-  const start=Date.now()
-  const tick=()=>{
-   const t=Math.floor((Date.now()-start)/1000)
-   $('record').textContent='■ Stop recording · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
-  }
-  tick();timer=setInterval(tick,500)
- }catch{
-  stream?.getTracks().forEach(t=>t.stop())
-  statusBox.textContent='Couldn’t start recording. Allow microphone access or choose a saved file.'
- }finally{busy=false;lock()}
-}
-function save(blob,name){
- const link=document.createElement('a')
- link.download=name;link.href=URL.createObjectURL(blob)
- document.body.append(link);link.click();link.remove()
- setTimeout(()=>URL.revokeObjectURL(link.href),60000)
-}
-class Notice extends Error{}
-function bounded(task,ms,message){
- let timer
- const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Notice(message)),ms)})
- return Promise.race([task,timeout]).finally(()=>clearTimeout(timer))
-}
-async function readPages(file){
- const connection='Could not load the PDF reader from your Mac. Check Wi-Fi and reload the app.'
- const unreadable='Could not read the PDF. Save it to On My iPhone in Files, then select it again.'
- let loading
- try{
-  statusBox.textContent='Opening PDF on this device…'
-  const bytes=await bounded(file.arrayBuffer(),45000,unreadable)
-  statusBox.textContent='Loading the PDF reader…'
-  const reader=await bounded(import('/reader/pdf.min.mjs'),30000,connection).catch(()=>{throw new Notice(connection)})
-  reader.GlobalWorkerOptions.workerSrc='/reader/pdf.worker.min.mjs'
-  loading=reader.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useWorkerFetch:false,disableFontFace:true})
-  const pdf=await bounded(loading.promise,45000,'The PDF took too long to open. Try a smaller, unlocked copy.')
-  const pages=[]
-  for(let i=1;i<=pdf.numPages;i++){
-   statusBox.textContent='Reading PDF on this device · Page '+i+' of '+pdf.numPages
-   const text=await bounded((async()=>{
-    const page=await pdf.getPage(i)
-    try{
-     const content=await page.getTextContent()
-     return content.items.map(item=>item.str||'').join(' ').replace(/\s+/g,' ').trim()
-    }finally{page.cleanup()}
-   })(),30000,'Could not read page '+i+'. Try exporting a fresh PDF.')
-   pages.push(text)
-   if(i%5===0)await new Promise(resolve=>setTimeout(resolve,0))
-  }
-  if(!pages.some(Boolean))throw new Notice('This PDF has no selectable text. Use a text-based PDF or run OCR first.')
-  return pages
- }catch(err){
-  if(err instanceof Notice)throw err
-  if(err.name==='PasswordException')throw new Notice('Unlock this PDF before importing it.')
-  throw new Notice(unreadable)
- }finally{if(loading)loading.destroy().catch(()=>{})}
-}
-async function sendInput(file){
- const pdf=mode==='document'
- let payload
- if(pdf){
-  const pages=await readPages(file)
-  payload=JSON.stringify({name:file.name,pages})
- }else{
-  payload=new FormData()
-  payload.append('file',file)
- }
- const what=pdf?'extracted text':'audio'
- statusBox.textContent='Sending '+what+' to your Mac…'
- return new Promise((resolve,reject)=>{
-  const xhr=new XMLHttpRequest()
-  xhr.open('POST',pdf?'/import/text':'/import/audio')
-  xhr.timeout=pdf?45000:180000
-  xhr.setRequestHeader('X-Study-Upload','1')
-  if(pdf)xhr.setRequestHeader('Content-Type','application/json')
-  xhr.upload.onprogress=e=>{
-   if(e.lengthComputable)statusBox.textContent='Sending '+what+' to your Mac · '+Math.round(e.loaded/e.total*100)+'%'
-  }
-  xhr.upload.onload=()=>{statusBox.textContent='Waiting for your Mac to confirm receipt…'}
-  xhr.onerror=xhr.ontimeout=()=>reject(new Notice('Your Mac did not respond. Keep it awake, check that both devices are on the same Wi-Fi and try again.'))
-  xhr.onload=()=>{
-   if(xhr.status===413)return reject(new Notice('The input is too large. Split it into smaller parts.'))
-   if(xhr.status!==200)return reject(new Notice('Your Mac could not accept this input. Please try again.'))
-   try{resolve(JSON.parse(xhr.responseText).source)}catch{reject(new Notice('Reload this page to reconnect to the Mac app.'))}
-  }
-  xhr.send(payload)
- })
-}
-const pendingKey='study.pending.v1'
-let pending=null, paused=false
-try{pending=JSON.parse(sessionStorage.getItem(pendingKey))}catch{}
-function remember(value){
- pending=value
- try{
-  if(value)sessionStorage.setItem(pendingKey,JSON.stringify(value))
-  else sessionStorage.removeItem(pendingKey)
- }catch{}
- $('resume').hidden=!pending||busy
-}
-$('resume').hidden=!pending
-$('pause').onclick=()=>{paused=true;$('pause').textContent='Pausing…'}
-$('resume').onclick=()=>run($('summary'),pending)
-$('url').oninput=()=>{$('ready').hidden=true}
-form.onsubmit=event=>{
+
+form.onsubmit=async event=>{
  event.preventDefault()
- run(event.submitter||$('download'))
-}
-async function run(button,resuming=null){
- if(recording||busy||recorderOnly)return
- const isSummary=button.id==='summary',notes=button.id!=='download'
- const file=resuming?null:files[mode]
- if(!resuming&&mode!=='youtube'&&!file){
-  statusBox.textContent=mode==='audio'?'Record audio or choose a saved file first.':'Choose a PDF first.'
-  return
- }
- if(!resuming&&mode==='document'&&!notes){save(file,file.name);statusBox.textContent='Original PDF downloaded.';return}
- const label=button.querySelector('span'), original=label.textContent
- busy=true;paused=false;lock()
- $('ready').hidden=true
- $('resume').hidden=true
- $('pause').textContent='Pause checking'
- label.textContent=button.id==='markdown'?'Preparing Markdown…':'Creating PDF…'
- statusBox.textContent=resuming?'Checking your summary…':file?'Preparing input…':'Loading English captions…'
- let clock
+ const button=$('download'), label=button.querySelector('span')
+ button.disabled=true
+ label.textContent='Creating PDF…'
+ statusBox.textContent='Fetching English captions…'
  try{
-  if(file&&!handles[mode])handles[mode]=await sendInput(file)
-  const payload=resuming||(file?{source:handles[mode]}:{url:$('url').value})
-  const body=JSON.stringify({...payload,poll:notes,readyLink:isSummary})
-  if(isSummary){
-   remember(payload)
-   $('activity').hidden=false
-   $('progress').removeAttribute('value')
-   const started=Date.now()
-   const tick=()=>{
-    const sec=Math.floor((Date.now()-started)/1000)
-    $('elapsed').textContent='Checking for '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+' · Keep your Mac awake'
-   }
-   tick();clock=setInterval(tick,1000)
-  }
-  let result, previous='', changed=Date.now(), failures=0
-  while(true){
-   if(paused)throw new Notice('Checking paused. Tap Resume Summary PDF to reconnect to the Mac.')
-   try{
-    result=await bounded(fetch(notes?'/'+button.id:'/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body,cache:'no-store'}),isSummary?18000:90000,'The Mac did not respond. Check Wi-Fi and retry.')
-    failures=0
-   }catch(error){
-    if(!isSummary||++failures>2)throw error
-    statusBox.textContent='Reconnecting to your Mac…'
-    await new Promise(resolve=>setTimeout(resolve,2000))
-    continue
-   }
-   if(result.status!==202)break
-   const info=await bounded(result.json(),10000,'Status timed out. Resume to check again.')
-   const {phase,done,total,processing}=info
-   const state=JSON.stringify(info)
-   if(previous!==state){previous=state;changed=Date.now()}
-   if(Date.now()-changed>180000)throw new Notice('No new progress for three minutes. Resume to check the job or verify the Mac is awake.')
-   if(total){$('progress').max=total;$('progress').value=done}
-   else $('progress').removeAttribute('value')
-   statusBox.textContent=processing?(payload.source?.startsWith('audio:')?'Transcribing audio on your Mac…':'Reading document…'):
-    phase==='queued'?'Waiting for the previous lesson to finish…':
-    phase==='source'?'Fetching the video title, chapters and captions…':
-    phase==='rendering'?'Rendering diagrams and checking PDF pages…':
-    total?(done===total?'Finishing the overview…':`Writing section ${done+1} of ${total}…`):'Preparing your study notes…'
-   await new Promise(resolve=>setTimeout(resolve,1500))
-  }
+  const result=await fetch('/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('url').value})})
   if(!result.ok){
-   if(result.status===422||result.status===400){
-    if(payload.source===handles[mode])delete handles[mode]
-    if(isSummary)remember(null)
-   }
-   statusBox.textContent=result.status===413?'This input is too large.':await result.text()
+   statusBox.textContent=result.status===413?'This link is too long.':await result.text()
    return
   }
-  if(isSummary && result.headers.get('Content-Type')?.includes('application/json')){
-   const {ready,title}=await result.json()
-   $('readyTitle').textContent=title
-   $('viewPdf').href=ready+'?view=1'
-   $('savePdf').href=ready
-   $('ready').hidden=false
-   statusBox.textContent='Summary ready. Open or save it below.'
-   remember(null)
-   if(navigator.maxTouchPoints===0)$('savePdf').click()
-   else $('ready').scrollIntoView({block:'nearest'})
-   return
-  }
-  save(await bounded(result.blob(),120000,'The download timed out. Check Wi-Fi and retry.'),decodeURIComponent(result.headers.get('Content-Disposition').split("''")[1]))
-  statusBox.textContent='Your file is ready. Check your downloads.'
- }catch(error){statusBox.textContent=error instanceof Notice?error.message:'Connection failed. Check that the Mac app is running.'}
- finally{
-  clearInterval(clock);$('activity').hidden=true
-  busy=false;lock();label.textContent=original
-  $('resume').hidden=!pending
- }
+  const link=document.createElement('a')
+  link.download=decodeURIComponent(result.headers.get('Content-Disposition').split("''")[1])
+  link.href=URL.createObjectURL(await result.blob())
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  statusBox.textContent='Your transcript is ready. Check your downloads.'
+ }catch{statusBox.textContent='Check your connection to the Mac and try again.'}
+ finally{button.disabled=false;label.textContent='Transcript PDF'}
 }
 </script>
 </html>

@@ -1,3 +1,5 @@
+> **Archived documentation.** The current app only accepts YouTube links and exports Transcript PDF. See the [current README](README.md).
+
 # Markdown export guide
 
 Select **Download Markdown source** to save editable study notes as `<title> - Summary.md`. This is the source used to render **Summary PDF**. It preserves the full generated notes before PDF layout adjustments. To recover the original words, choose **Transcript PDF** instead.

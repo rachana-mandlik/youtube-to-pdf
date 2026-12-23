@@ -1,3 +1,5 @@
+> **Archived documentation.** The current app only accepts YouTube links and exports Transcript PDF. See the [current README](README.md).
+
 # Study Notes — project summary
 
 Study Notes helps learners turn long-form material into explanations they can revisit. A single interface accepts YouTube links, text-based PDFs and recordings. It produces source-referenced notes and preserves a separate way to download the transcript or original document.

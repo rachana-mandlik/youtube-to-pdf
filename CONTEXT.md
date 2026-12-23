@@ -1,3 +1,5 @@
+> **Archived documentation.** The current app only accepts YouTube links and exports Transcript PDF. See the [current README](README.md).
+
 # Project context for future contributors
 
 **Project** — Study Notes, originally YouTube to PDF. The repository name remains `youtube-to-pdf`. The user wants one simple workflow on Mac and iPhone for learning from videos, PDFs and speech.

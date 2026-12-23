@@ -1,3 +1,5 @@
+> **Archived documentation.** The current app only accepts YouTube links and exports Transcript PDF. See the [current README](README.md).
+
 # Maintainer handover
 
 Start with the [setup instructions](README.md#set-up-the-mac). This document covers the running system, diagnostics and release checks. Read [CONTEXT.md](CONTEXT.md) before changing product behavior.
