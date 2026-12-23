@@ -1,43 +1,22 @@
-> **Archived documentation.** The current app only accepts YouTube links and exports Transcript PDF. See the [current README](README.md).
+# YouTube to PDF at a glance
 
-# Study Notes — project summary
+[Open the app](https://rachana-mandlik.github.io/youtube-to-pdf/) · [Get started](README.md)
 
-Study Notes helps learners turn long-form material into explanations they can revisit. A single interface accepts YouTube links, text-based PDFs and recordings. It produces source-referenced notes and preserves a separate way to download the transcript or original document.
+Turn a captioned YouTube video into a searchable English PDF for reading offline. Use the timestamps to return to a passage in the video.
 
-[Open the launcher](https://rachana-mandlik.github.io/youtube-to-pdf/) · [Setup and usage](README.md) · [Technical handover](HANDOVER.md)
-
-## What works today
-
-| Capability | Current behavior |
+| Input | Result |
 | --- | --- |
-| English transcripts | Uses available YouTube English captions or translations. Whisper processes audio on the Mac. |
-| PDF study | The browser extracts text by page. Only the filename and extracted text travel to the Mac through the current UI. |
-| Coverage | The app uses creator chapters where available and processes readable sections in order. Promotional segments may be listed separately. The overview highlights up to 12 milestones. |
-| Explanation | Notes combine key concepts, mechanisms, examples, supporting excerpts and recall questions when supported by the source. |
-| Visuals | A chronological flowchart shows the lesson. Additional process diagrams and quantitative charts are conditional. |
-| Downloads | Transcript PDF, Summary PDF and editable GitHub-flavored Markdown. Summary PDF is limited to 3–200 pages. |
-| Mobile access | The Mac serves the app over trusted Wi-Fi. GitHub Pages provides a launcher and a standalone HTTPS recorder. |
+| Public watch, youtu.be, Shorts, live or embed URL | One transcript PDF when captions are available |
+| English caption tracks | Human-written captions take priority over automatic captions |
+| Other languages | YouTube’s English translation if available |
+| Missing or inaccessible captions | An error explaining why the export could not finish |
 
-## Where processing happens
+The PDF includes the title, a short video link, timestamped paragraphs and page numbers. The filename uses the video title with unsupported characters replaced and long names shortened.
 
-```mermaid
-flowchart TD
-    V["Video link"] --> C["English captions"]
-    P["PDF on device"] --> T["Extract text by page"]
-    A["Recording"] --> W["Whisper on Mac"]
-    C --> N["Study notes on Mac"]
-    T --> N
-    W --> N
-    N --> M["Editable Markdown"]
-    M --> D["Rendered study PDF"]
-```
+## Choosing a device
 
-The app has no hosted processing backend. The Mac must be running for summarisation. Remote access away from the local network would require a separate deployment and privacy decisions.
+- **iPhone** — The free Scriptable helper retrieves captions on the device. Render formats the PDF. An internet connection is required.
+- **Desktop** — The hosted service may be blocked by YouTube. Running the Python app locally lets the computer request captions directly.
+- **Shared Wi-Fi** — An optional local server can serve a phone while the Mac stays awake.
 
-## Verification and limits
-
-The offline suite has 12 tests. Previous browser checks exercised YouTube downloads, synthetic microphone input, imported PDFs and large-document pagination. A WebKit iPhone simulation recovered after an interrupted text upload and downloaded a three-page summary. Physical iPhone behavior with the originally reported file remains unconfirmed.
-
-Generated statements are subject to transcription, translation and model errors. PDF figures and scanned pages are not interpreted. The summary describes the available text and can omit details. Markdown preserves more detail when a study PDF must be condensed.
-
-**Next validation priority** — repeat the import on a physical iPhone using a non-sensitive PDF from Files, then confirm the first and last readable pages appear in the notes. Follow the [handover checklist](HANDOVER.md#iphone-checklist).
+There is one output, **Transcript PDF**. Earlier notes, recording and document import features are [archived](archive/README.md).

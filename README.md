@@ -1,18 +1,28 @@
-# YouTube to PDF
+<p align="center"><img src="docs/icon-180.png" width="82" alt=""></p>
+<h1 align="center">YouTube to PDF</h1>
+<p align="center">Save English YouTube captions as a timestamped PDF named after the video.</p>
+<p align="center"><a href="https://rachana-mandlik.github.io/youtube-to-pdf/"><strong>Open the app</strong></a> · <a href="#iphone-setup">iPhone setup</a> · <a href="#mac-setup">Run locally</a> · <a href="HANDOVER.md">Troubleshooting</a></p>
 
-Paste a public YouTube link and tap **Transcript PDF** to download a timestamped English transcript named after the video. The app prefers manual English captions, then automatic English captions, then YouTube's English translation. Videos without accessible English captions or translation cannot be exported.
+<p align="center"><img src=".github/preview.png" width="320" alt="The iPhone interface with a YouTube link field, Transcript PDF button and setup instructions"></p>
 
-## iPhone without a Mac
+## What you get
 
-Open [YouTube to PDF](https://rachana-mandlik.github.io/youtube-to-pdf/) in Safari. Follow the one-time setup to copy docs/Transcript.js into the free Scriptable app as **Transcript**. Paste a video link on the page and tap Transcript PDF. Select a folder in Files.
+Paste a public video link and select **Transcript PDF**. The app groups captions into roughly 30-second passages and includes the video title, source link and page numbers. It prefers human-written English captions, then automatic English captions, then an English translation from YouTube when available.
 
-YouTube blocked the Render server during testing. The helper requests English captions or an available English translation directly from the phone and posts the video URL, title and caption XML to youtube-to-pdf-lbdu.onrender.com for PDF rendering. No YouTube login or API subscription is required. The server does not save the PDF. YouTube changes or restrictions can still prevent a download. The upload limit is 2 MiB. Copy the script again after helper updates.
+Videos need accessible captions. The app cannot transcribe audio from scratch. YouTube has blocked direct requests from the hosted server in testing. **On iPhone, use the helper below. On desktop, run locally if the hosted download fails.**
 
-## Hosting
+## iPhone setup
 
-[Deploy to Render](https://render.com/deploy?repo=https://github.com/rachana-mandlik/youtube-to-pdf) using the included free web service blueprint. Open the resulting HTTPS service URL in Safari and bookmark it. For a separate deployment, update the service address in docs/Transcript.js and docs/index.html.
+No Mac or paid API is required for this route.
 
-The hosted service is public. Anyone with its URL can request an export. It processes one export at a time and sends the video ID to YouTube. YouTube may block requests from hosting providers. Test a known captioned video before relying on this setup.
+1. Install [Scriptable](https://apps.apple.com/app/id1405459188) and open [YouTube to PDF](https://rachana-mandlik.github.io/youtube-to-pdf/) in Safari.
+2. Expand **One-time iPhone setup** and tap **Copy the helper script**. You can also [review and copy the source](docs/Transcript.js).
+3. In Scriptable, tap **+**, paste the script, name it **Transcript** and tap **Done**.
+4. Return to Safari, paste a YouTube link and tap **Transcript PDF**. Allow Scriptable to open and choose a folder in Files.
+
+For quicker access, use Safari’s **Share → Add to Home Screen**. Repeat the copy step when the helper changes.
+
+**Privacy** — The phone contacts YouTube and sends the video URL, title and caption text to the public [Render service](https://youtube-to-pdf-lbdu.onrender.com/) for PDF creation. The app does not intentionally retain exports. Use public videos you have permission to process. The service accepts up to 2 MiB per request and handles one export at a time.
 
 ## Mac setup
 
@@ -27,7 +37,7 @@ PLAYWRIGHT_BROWSERS_PATH=.venv/browsers .venv/bin/playwright install chromium --
 
 Open [YouTube to PDF](http://127.0.0.1:5055/). Test the running server with `.venv/bin/python tools/check.py`.
 
-## Use an iPhone
+## Optional Mac Wi-Fi connection
 
 Start the Wi-Fi server on your Mac. Replace `en0` if Wi-Fi uses another interface.
 
@@ -38,3 +48,17 @@ Start the Wi-Fi server on your Mac. Replace `en0` if Wi-Fi uses another interfac
 Open the printed URL in Safari. The [launcher](https://rachana-mandlik.github.io/youtube-to-pdf/#local) can remember the Mac's private IPv4 address. Recheck that address after changing networks. Stop the server with Control-C.
 
 Use a trusted Wi-Fi network. The server uses plain HTTP and accepts connections from the local subnet. Keep your Mac awake during downloads.
+
+## Project guide
+
+| Location | Purpose |
+| --- | --- |
+| [docs](docs/) | GitHub Pages interface, Scriptable helper and app icons |
+| [tools](tools/) | Python server, PDF renderer, checks and asset generators |
+| [Summary](SUMMARY.md) | Features, supported links and limitations |
+| [Context](CONTEXT.md) | Architecture and design decisions |
+| [Handover](HANDOVER.md) | Deployment, tests and troubleshooting |
+| [Markdown guide](MARKDOWN.md) | Documentation conventions |
+| [Archive](archive/) | Retired study notes, audio and file import experiments |
+
+To report a problem, [open an issue](https://github.com/rachana-mandlik/youtube-to-pdf/issues) with your device, browser, steps and error message. Leave out private video links, captions and credentials.
