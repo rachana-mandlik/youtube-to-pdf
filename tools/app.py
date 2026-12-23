@@ -1,7 +1,10 @@
 import os
 import re
 from threading import BoundedSemaphore
-from html import escape
+from html import escape, unescape
+from types import SimpleNamespace
+from defusedxml.ElementTree import fromstring, ParseError
+from defusedxml.common import DefusedXmlException
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 
@@ -13,7 +16,7 @@ from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled, Re
 ROOT = Path(__file__).resolve().parent
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(ROOT.parent / ".venv/browsers"))
 app = Flask(__name__)
-app.config.update(MAX_CONTENT_LENGTH=8192, TRUSTED_HOSTS=["127.0.0.1", "localhost"])
+app.config.update(MAX_CONTENT_LENGTH=2097152, TRUSTED_HOSTS=["127.0.0.1", "localhost"])
 
 
 if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
@@ -124,6 +127,25 @@ def index():
     return Response((ROOT.parent / "docs/index.html").read_text(), headers={"Cache-Control":"no-store"})
 
 
+def phone_captions(payload):
+    title, xml = payload.get("title"), payload["xml"]
+    if not isinstance(title, str) or not 1 <= len(title) <= 200 or not isinstance(xml, str):
+        raise ValueError
+    root = fromstring(xml, forbid_dtd=True)
+    if root.tag != "transcript" or not 1 <= len(root) <= 20000:
+        raise ValueError
+    captions = []
+    total = 0
+    for node in root:
+        start = float(node.get("start", "-1"))
+        text = unescape(node.text or "").strip()
+        total += len(text)
+        if node.tag != "text" or len(node) or not 0 <= start <= 604800 or total > 500000:
+            raise ValueError
+        captions.append(SimpleNamespace(start=start, text=text))
+    return title, captions
+
+
 @app.post("/pdf")
 def pdf():
     if not request.is_json:
@@ -137,7 +159,13 @@ def pdf():
     if not export_slot.acquire(blocking=False):
         return "Another PDF is being created. Please retry shortly.", 429
     try:
-        title, captions = fetch(key)
+        if "xml" in request.json:
+            try:
+                title, captions = phone_captions(request.json)
+            except (ParseError, DefusedXmlException, ValueError):
+                return "Invalid caption data.", 400
+        else:
+            title, captions = fetch(key)
         data = render(title, key, captions)
     except EnglishUnavailable:
         return "YouTube has no English captions or English translation for this video.", 422

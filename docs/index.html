@@ -49,11 +49,42 @@ a{color:#aa302c}
 <button class="primary" id="download"><svg viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15L17 10M4 16V21H20V16"/></svg><span>Transcript PDF</span></button>
 <p id="status" role="status"></p>
 </form>
+<details hidden id="setup" style="margin-top:20px;text-align:center">
+<summary>One-time iPhone setup</summary>
+<p>1. Install <a href="https://apps.apple.com/app/id1405459188">Scriptable</a> for free.</p>
+<p>2. <a id="copy" href="https://rachana-mandlik.github.io/youtube-to-pdf/Transcript.js">Copy the helper script</a>.</p>
+<p>3. Open Scriptable, tap +, paste the code, name it <strong>Transcript</strong> and tap Done.</p>
+<p>4. Return here, paste a YouTube link and tap Transcript PDF. Allow Scriptable to open and choose where to save your PDF.</p>
+<p>Your phone retrieves captions from YouTube and sends the title, link and captions to the Render app for PDF creation.</p>
+</details>
 </main>
 <script>
 const $=id=>document.getElementById(id)
 const form=$('study'), statusBox=$('status')
-if(location.hostname.endsWith('.github.io')){
+const pages=location.hostname.endsWith('.github.io')
+const phone=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
+const local=pages && location.hash==='#local'
+const helper=!local && (pages || location.hostname==='youtube-to-pdf-lbdu.onrender.com') && (phone || location.hash==='#iphone')
+if(helper){
+ $('setup').hidden=false
+ $('setup').open=localStorage.getItem('helperCopied')!=='yes'
+ $('copy').onclick=async e=>{
+  e.preventDefault()
+  const a=e.currentTarget
+  try{
+   const source=fetch(a.href).then(async r=>{
+    const code=await r.text()
+    if(!r.ok || !code.startsWith('// Scriptable:'))throw Error()
+    return new Blob([code],{type:'text/plain'})
+   })
+   await navigator.clipboard.write([new ClipboardItem({'text/plain':source})])
+   localStorage.setItem('helperCopied','yes')
+   a.textContent='Copied! Paste into Scriptable'
+  }catch{location.assign(a.href)}
+ }
+}
+if(pages && !local && !helper) location.replace('https://youtube-to-pdf-lbdu.onrender.com/')
+if(local){
 
  form.hidden=true
  $('launcher').hidden=false
@@ -72,6 +103,21 @@ if(location.hostname.endsWith('.github.io')){
 
 form.onsubmit=async event=>{
  event.preventDefault()
+ if(helper){
+  let id=''
+  try{
+   const raw=$('url').value.trim()
+   const u=new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw)
+   const parts=u.pathname.split('/')
+   if(/^(www\.)?youtu\.be$/.test(u.hostname))id=parts[1]
+   if(/^(www\.|m\.|music\.)?youtube\.com$/.test(u.hostname))
+    id=parts[1]==='watch'?u.searchParams.get('v'):(['shorts','embed','live'].includes(parts[1])?parts[2]:'')
+  }catch{}
+  if(!id || !/^[\w-]{11}$/.test(id)){statusBox.textContent='Paste a valid YouTube video link.';return}
+  statusBox.textContent='Open Transcript in Scriptable to save the PDF. First time? See setup below.'
+  location.href='scriptable:///run?scriptName=Transcript&video='+id
+  return
+ }
  const button=$('download'), label=button.querySelector('span')
  button.disabled=true
  label.textContent='Creating PDF…'

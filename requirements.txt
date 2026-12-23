@@ -3,3 +3,4 @@ youtube-transcript-api==1.2.6
 playwright==1.66.1
 waitress==3.0.2
 pypdf==7.4.2
+defusedxml==0.7.1

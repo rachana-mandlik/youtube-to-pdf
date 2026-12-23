@@ -9,4 +9,4 @@ COPY tools/app.py tools/app.py
 COPY docs/index.html docs/index.html
 USER 10001
 ENV HOME=/tmp
-CMD ["sh","-c","exec waitress-serve --listen=0.0.0.0:${PORT:-10000} --threads=2 --max-request-body-size=8192 tools.app:app"]
+CMD ["sh","-c","exec waitress-serve --listen=0.0.0.0:${PORT:-10000} --threads=2 --max-request-body-size=2097152 tools.app:app"]
